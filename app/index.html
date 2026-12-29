@@ -87,6 +87,9 @@ nav#bottom button.active .ic{color:var(--gold)}
 .cal .day{padding:11px 0;border-radius:11px;background:#fff;border:1px solid var(--line);font-weight:600;font-size:14px}
 .cal .day.empty{background:transparent;border:0}
 .cal .day.booked{background:#F7E3DE;color:var(--red);border-color:#EBC9C1}
+.cal .day.blocked{background:var(--maroon);color:#FFF7EA;border-color:var(--maroon)}
+.cal .day.clickable{cursor:pointer}
+.cal .day.clickable:active{transform:scale(.96)}
 .cal .day.avail{background:#E7F1E9;color:var(--green);border-color:#CBE0D0}
 .cal .day.past{background:#F1EAE0;color:#B4A48F}
 .cal .day.today{outline:2px solid var(--gold);outline-offset:-2px}
@@ -292,7 +295,7 @@ const state = {
   calYear: null, calMonth: null,
   financeTab: 'in', financeBack: 'hub',
   editingPackage: null, editingPortfolio: null,
-  detailBookingId: null, bookingBack: 'summary',
+  detailBookingId: null, bookingBack: 'summary', presetDate: '',
   pendingPhoto: null, photoBusy: false,
   summaryYear: null, summaryRange: 6, summaryCache: {}, summaryYears: null
 };
@@ -531,6 +534,24 @@ function confirmDelete(what){
     $('#mCancel').onclick=()=>done(false);
     $('#mYes').onclick=()=>done(true);
     wrap.onclick=e=>{ if(e.target===wrap) done(false); };
+  });
+}
+
+/* Modal info (detail tanggal kalender). actions: [{id,label,cls}]
+   Klik tombol mengembalikan id-nya; Tutup / klik luar = null. */
+function infoModal(title, bodyHtml, actions){
+  return new Promise(resolve=>{
+    const wrap=$('#modalWrap'), box=$('#modalBox');
+    box.innerHTML='<div class="mt">'+esc(title)+'</div>'+
+      '<div class="mm">'+bodyHtml+'</div>'+
+      '<div class="rowbtns" style="margin-top:16px">'+
+      (actions||[]).map(a=>'<button class="btn '+(a.cls||'ghost')+'" data-act="'+esc(a.id)+'">'+esc(a.label)+'</button>').join('')+
+      '<button class="btn ghost" id="mClose">Tutup</button></div>';
+    wrap.classList.add('show');
+    const done=v=>{ wrap.classList.remove('show'); box.innerHTML=''; wrap.onclick=null; resolve(v); };
+    $('#mClose').onclick=()=>done(null);
+    box.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>done(b.dataset.act));
+    wrap.onclick=e=>{ if(e.target===wrap) done(null); };
   });
 }
 
@@ -985,12 +1006,13 @@ async function scrBookingForm(){
   try{ pkgs=(await apiGet('api=packages')).packages||[]; }catch(e){}
   if(stale(seq)) return;
   const chosen=sessionStorage.getItem('mk_pkg')||'';
+  const presetDate=state.presetDate||''; state.presetDate='';
   main.innerHTML=bookingHead()+
     '<div class="msg" id="formMsg"></div><div class="card">'+
     '<label>Nama *</label><input id="f_name" autocomplete="name" placeholder="Nama klien">'+
     '<label>Nomor WhatsApp *</label><input id="f_phone" type="tel" autocomplete="tel" placeholder="08xxxxxxxxxx">'+
     '<label>Email (opsional)</label><input id="f_email" type="email" autocomplete="email" placeholder="email@contoh.com">'+
-    '<label>Tanggal Acara *</label><input id="f_date" type="date" min="'+todayKey()+'">'+
+    '<label>Tanggal Acara *</label><input id="f_date" type="date" min="'+todayKey()+'" value="'+esc(presetDate)+'">'+
     '<label>Jam Acara</label><input id="f_time" type="time">'+
     '<label>Paket *</label><select id="f_pkg"><option value="">— Pilih paket —</option>'+
       pkgs.map(p=>'<option value="'+esc(p.package_id)+'"'+(p.package_id===chosen?' selected':'')+'>'+
@@ -1024,7 +1046,70 @@ async function submitBooking(){
   }
 }
 
-/* ---------- Jadwal ---------- */
+/* ---------- Jadwal (kalender interaktif) ----------
+   Klik tanggal kosong (hari ini/mendatang) -> Input Client
+   tanggal terisi. Tanggal lewat tanpa booking tidak bisa
+   diinput. Tanggal booked (termasuk yang sudah selesai
+   dikerjakan) / request pending -> detail makeup hari itu
+   dari bookings_by_date. Tanggal diblokir -> info blokir +
+   opsi hapus blokir (konfirmasi). */
+function dayDetailHtml(d){
+  const parts=[];
+  (d.bookings||[]).forEach(item=>{
+    const b=item.booking||{}, pay=item.payment||{};
+    let h='<b>'+esc(clean(b.client_name)||'-')+'</b>\nStatus: '+esc(clean(b.status)||'-');
+    const pkg=clean(b.package_name_snapshot)||clean(b.package_name);
+    if(pkg) h+='\nPaket: '+esc(pkg);
+    if(clean(b.event_time)) h+='\nJam: '+esc(clean(b.event_time));
+    if(clean(b.makeup_location)) h+='\nLokasi: '+esc(clean(b.makeup_location));
+    if(clean(b.makeup_purpose)) h+='\nKeperluan: '+esc(clean(b.makeup_purpose));
+    if(clean(b.phone)) h+='\nWhatsApp: '+esc(clean(b.phone));
+    if(num(pay.price)>0||num(pay.total_paid)>0){
+      h+='\nHarga: '+rp(pay.price)+'\nTerbayar: '+rp(pay.total_paid);
+      if(num(pay.remaining)>0) h+='\nSisa: '+rp(pay.remaining);
+      if(clean(pay.payment_status)) h+=' ('+esc(clean(pay.payment_status))+')';
+    }
+    if(num(item.expense_total)>0||num(item.laba)!==0){
+      h+='\nPengeluaran terkait: '+rp(item.expense_total)+'\nLaba: '+rp(item.laba);
+    }
+    if(clean(b.notes)) h+='\nCatatan: '+esc(clean(b.notes));
+    parts.push(h);
+  });
+  (d.requests||[]).forEach(r=>{
+    let h='<b>'+esc(clean(r.client_name)||'-')+'</b>\nStatus: REQUEST '+
+      esc(clean(r.status)||'PENDING')+' (belum dikonfirmasi)';
+    const pkg=clean(r.package_name)||clean(r.package_id);
+    if(pkg) h+='\nPaket: '+esc(pkg);
+    if(clean(r.event_time)) h+='\nJam: '+esc(clean(r.event_time));
+    if(clean(r.makeup_location)) h+='\nLokasi: '+esc(clean(r.makeup_location));
+    if(clean(r.makeup_purpose)) h+='\nKeperluan: '+esc(clean(r.makeup_purpose));
+    if(clean(r.phone)) h+='\nWhatsApp: '+esc(clean(r.phone));
+    if(clean(r.notes)) h+='\nCatatan: '+esc(clean(r.notes));
+    parts.push(h);
+  });
+  (d.blocks||[]).forEach(b=>{
+    let h='Tanggal ini diblokir (libur).';
+    if(clean(b.reason)) h+='\nAlasan: '+esc(clean(b.reason));
+    parts.push(h);
+  });
+  return parts.length?parts.join('\n\n— — —\n\n')
+    :'Tidak ada booking, request, atau blokir pada tanggal ini.';
+}
+async function showDayDetail(key, blocks){
+  let d;
+  try{ d=(await apiPost('bookings_by_date',{date:key},true)).data||{}; }
+  catch(e){ toast('❌ '+e.message); return; }
+  const block=(d.blocks&&d.blocks[0])||
+    (blocks||[]).find(b=>clean(b.date).slice(0,10)===key);
+  const actions=block?[{id:'unblock',label:'Hapus Blokir',cls:'danger'}]:[];
+  const act=await infoModal(fmtDate(key), dayDetailHtml(d), actions);
+  if(act==='unblock'&&block){
+    if(!await confirmDelete('blokir tanggal '+fmtDate(key))) return;
+    try{ await apiPost('blocks_delete',{block_id:block.block_id},true);
+      toast('Blokir dilepas.'); scrJadwal(); }
+    catch(e){ toast('❌ '+e.message); }
+  }
+}
 async function scrJadwal(){
   const seq=beginScreen();
   const now=new Date();
@@ -1045,6 +1130,7 @@ async function scrJadwal(){
   }
   if(stale(seq)) return;
   const bookedSet=new Set(booked);
+  const blockedSet=new Set((blocks||[]).map(b=>clean(b.date).slice(0,10)));
   const first=new Date(y,m-1,1), days=new Date(y,m,0).getDate();
   const startDow=(first.getDay()+6)%7; // Senin dulu
   const tk=todayKey();
@@ -1052,21 +1138,43 @@ async function scrJadwal(){
   for(let i=0;i<startDow;i++) cells+='<div class="day empty"></div>';
   for(let d=1;d<=days;d++){
     const key=y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');
-    const cls=key<tk?'past':(bookedSet.has(key)?'booked':'avail');
-    cells+='<div class="day '+cls+(key===tk?' today':'')+'">'+d+'</div>';
+    // bookedDates kalender publik sudah termasuk blokir, jadi
+    // booking/request asli = booked dikurangi blokir. Booking
+    // lampau yang sudah selesai tetap booked & bisa diklik.
+    const hasBooking=bookedSet.has(key)&&!blockedSet.has(key);
+    const cls=hasBooking?'booked':(blockedSet.has(key)?'blocked':
+      (key<tk?'past':'avail'));
+    cells+='<div class="day '+cls+' clickable'+(key===tk?' today':'')+
+      '" data-date="'+key+'" data-state="'+cls+'">'+d+'</div>';
   }
   const upcoming=upcomingDates(booked,blocks);
-  main.innerHTML='<h2>Jadwal</h2><div class="card">'+
+  main.innerHTML='<h2>Jadwal</h2>'+
+    '<div class="meta" style="margin:-6px 0 12px">Klik tanggal kosong untuk input client, tanggal booked untuk lihat detail makeup hari itu.</div>'+
+    '<div class="card">'+
     '<div class="cal-head"><button id="prevM">‹</button><div class="m">'+MONTHS[m-1]+' '+y+'</div><button id="nextM">›</button></div>'+
     '<div class="cal">'+cells+'</div>'+
     '<div class="legend"><span><span class="dot" style="background:#E7F1E9;border:1px solid #CBE0D0"></span>Tersedia</span>'+
-    '<span><span class="dot" style="background:#F7E3DE;border:1px solid #EBC9C1"></span>Booked / libur</span>'+
+    '<span><span class="dot" style="background:#F7E3DE;border:1px solid #EBC9C1"></span>Booked</span>'+
+    '<span><span class="dot" style="background:var(--maroon)"></span>Diblokir</span>'+
     '<span><span class="dot" style="background:#F1EAE0"></span>Lewat</span></div></div>'+
     '<button class="btn gold" id="blokirBtn">Blokir Tanggal</button>'+
     '<h3>Booked / Terblokir ke Depan</h3>'+upcomingHtml(upcoming,0);
   $('#prevM').onclick=()=>{ state.calMonth--; if(state.calMonth<1){state.calMonth=12;state.calYear--;} scrJadwal(); };
   $('#nextM').onclick=()=>{ state.calMonth++; if(state.calMonth>12){state.calMonth=1;state.calYear++;} scrJadwal(); };
   $('#blokirBtn').onclick=()=>go('input','blocks');
+  document.querySelectorAll('.cal .day[data-date]').forEach(el=>{
+    el.onclick=()=>{
+      const key=el.dataset.date, st=el.dataset.state;
+      if(st==='avail'){
+        state.presetDate=key; state.bookingRoot=false;
+        go('input','bookingForm');
+      }else if(st==='past'){
+        toast('Tanggal sudah lewat, tidak bisa diinput.');
+      }else{
+        showDayDetail(key, blocks);
+      }
+    };
+  });
 }
 
 /* ---------- Paket (tab: daftar lengkap) ---------- */
