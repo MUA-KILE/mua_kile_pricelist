@@ -210,12 +210,65 @@ nav#bottom button.active .ic{color:var(--rose)}
 #modalBox{border-radius:22px;padding:24px;box-shadow:0 24px 60px rgba(74,16,32,.3)}
 #modalBox .mt{font-family:Georgia,'Times New Roman',serif;color:var(--maroon);font-size:19px}
 .empty{padding:26px 10px}
+
+/* ===== Revisi: beranda minimal luxury, summary chart, anti-overflow ===== */
+html,body{max-width:100%;overflow-x:hidden}
+header{gap:10px}
+header img{flex:none}
+header .brand{min-width:0;flex:1}
+header .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:1.1px}
+#logoutBtn{flex:none}
+img,svg{max-width:100%}
+.card,.stat,.hub button,.grid .item{min-width:0}
+.pkg-name,.meta,.desc{overflow-wrap:break-word}
+.stat .v{font-size:clamp(17px,5.2vw,21px);overflow-wrap:anywhere;line-height:1.25}
+.home-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:var(--rose);margin:22px 2px 10px}
+.home-label:first-child{margin-top:2px}
+.hero-booking{background:linear-gradient(140deg,#5C1830,var(--maroon) 72%);border:1px solid rgba(198,161,91,.55);
+  color:#F7EBDD;cursor:pointer;padding:20px;box-shadow:0 14px 32px rgba(74,16,32,.22)}
+.hero-booking .hb-label{font-size:10.5px;letter-spacing:2.2px;text-transform:uppercase;color:#D9B98F;font-weight:700}
+.hero-booking .hb-name{font-family:Georgia,'Times New Roman',serif;font-size:24px;color:#FFF7EA;margin:7px 0 3px;overflow-wrap:break-word;line-height:1.2}
+.hero-booking .hb-meta{font-size:13.5px;color:#E8CFC0;overflow-wrap:break-word}
+.hero-booking .badge{background:rgba(243,217,184,.16);color:#F3D9B8;border:1px solid rgba(198,161,91,.5)}
+.hero-booking .hb-empty{font-family:Georgia,'Times New Roman',serif;font-size:19px;color:#FFF7EA;margin:7px 0 3px}
+.chart-controls{display:flex;gap:10px;align-items:center;margin-bottom:14px}
+.chart-controls select{width:auto;flex:0 1 140px;min-width:0;padding:10px 12px;font-weight:700;color:var(--maroon)}
+.seg{display:flex;flex:1;min-width:0;background:#fff;border:1px solid var(--line);border-radius:14px;padding:3px;gap:3px}
+.seg button{flex:1;min-width:0;border:0;background:transparent;padding:9px 4px;border-radius:11px;
+  font-family:inherit;font-weight:700;font-size:13.5px;color:var(--muted);cursor:pointer;white-space:nowrap}
+.seg button.active{background:var(--maroon);color:#FFF7EA}
+.chart-card{padding:18px 14px 10px}
+.chart-head{padding:0 4px}
+.chart-title{font-family:Georgia,'Times New Roman',serif;font-size:19px;color:var(--maroon);line-height:1.25}
+.chart-sub{font-size:12px;color:var(--muted);margin-top:2px}
+.chart-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 4px 4px}
+.chart-stats.single{grid-template-columns:1fr}
+.cstat{min-width:0;background:#FCF6EC;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.cstat .ck{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cstat .cv{font-size:clamp(16px,4.8vw,20px);font-weight:800;color:var(--maroon);overflow-wrap:anywhere;line-height:1.3}
+.delta{font-size:12px;font-weight:700}
+.delta.good{color:var(--green)}
+.delta.bad{color:var(--red)}
+.delta.flat{color:var(--muted)}
+.legend-line{display:flex;flex-wrap:wrap;gap:8px 16px;margin:12px 4px 2px;font-size:12.5px;color:var(--muted);font-weight:600}
+.legend-line .li{display:inline-flex;align-items:center;gap:7px}
+.legend-line .sw{width:18px;height:3px;border-radius:99px;display:inline-block;flex:none}
+svg.chart{width:100%;height:auto;display:block}
+@media (max-width:380px){
+  main{padding-left:16px;padding-right:16px}
+  header{padding-left:14px;padding-right:14px}
+  header .t{font-size:18px;letter-spacing:2px}
+  .hub,.statgrid{gap:10px}
+  .chart-stats{gap:8px}
+}
 </style>
 </head>
 <body>
 <header>
   <img src="icons/logo.png" alt="Logo MUA Kile">
-  <div>
+  <div class="brand">
     <div class="t">MUA KILE</div>
     <div class="s">Admin • Cimahi – Bandung – KBB</div>
   </div>
@@ -240,7 +293,8 @@ const state = {
   financeTab: 'in', financeBack: 'hub',
   editingPackage: null, editingPortfolio: null,
   detailBookingId: null, bookingBack: 'summary',
-  pendingPhoto: null, photoBusy: false
+  pendingPhoto: null, photoBusy: false,
+  summaryYear: null, summaryRange: 6, summaryCache: {}, summaryYears: null
 };
 
 /* ---------- util ---------- */
@@ -307,24 +361,43 @@ window.imgFallback=function(img){
 /* ---------- API ----------
    POST memakai Content-Type text/plain supaya tidak memicu CORS
    preflight; Api.gs membaca body JSON apa pun content-type-nya. */
-async function apiGet(query){
-  const res=await fetch(API+'?'+query,{method:'GET',redirect:'follow'});
-  const json=await res.json();
-  if(!json||json.success===false) throw new Error((json&&json.message)||'Data belum dapat dimuat.');
+function apiError(message, status, action){
+  const e=new Error(message); e.status=status||0; e.action=action||''; return e;
+}
+async function parseApiResponse(res, action){
+  const text=await res.text();
+  let json=null;
+  try{ json=JSON.parse(text); }catch(e){}
+  if(!json){
+    const snippet=text.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,180);
+    throw apiError('Server membalas bukan JSON (HTTP '+res.status+')'+
+      (snippet?': '+snippet:'.'), res.status, action);
+  }
+  if(json.success===false)
+    throw apiError(json.message||'Permintaan belum dapat diproses.', res.status, action);
+  if(!res.ok && json.success!==true)
+    throw apiError(json.message||('Server error (HTTP '+res.status+').'), res.status, action);
   return json;
+}
+async function apiFetch(url, options, action){
+  let res;
+  try{ res=await fetch(url, options); }
+  catch(e){ throw apiError('Tidak bisa terhubung ke server (jaringan): '+(e.message||e), 0, action); }
+  return parseApiResponse(res, action);
+}
+async function apiGet(query){
+  return apiFetch(API+'?'+query,{method:'GET',redirect:'follow'},'GET '+query.split('&')[0]);
 }
 async function apiPost(action,data,withToken){
   const body={action:action,data:data||{}};
   if(withToken) body.token=state.token;
-  const res=await fetch(API,{method:'POST',redirect:'follow',
-    headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
-  const json=await res.json();
-  if(!json||json.success===false){
-    const msg=(json&&json.message)||'Permintaan belum dapat diproses.';
-    if(withToken && /sesi|login|token/i.test(msg)) sessionExpired();
-    throw new Error(msg);
+  try{
+    return await apiFetch(API,{method:'POST',redirect:'follow',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)},action);
+  }catch(e){
+    if(withToken && /sesi|login|token/i.test(e.message)) sessionExpired();
+    throw e;
   }
-  return json;
 }
 function sessionExpired(){
   state.token=''; state.user=null;
@@ -394,10 +467,6 @@ function backHead(title,label){
 }
 function wireBack(tab,view){
   const b=$('#backBtn'); if(b) b.onclick=()=>go(tab,view);
-}
-function secHead(title,detailId){
-  return '<div class="sechead"><h3>'+esc(title)+'</h3>'+
-    '<button class="detail-link" id="'+detailId+'">Lihat Detail ›</button></div>';
 }
 $('#logoutBtn').onclick=doLogout;
 async function doLogout(){
@@ -513,147 +582,296 @@ async function fetchCalendar(y,m){
   return json.bookedDates||[];
 }
 
-/* ---------- Beranda: dashboard admin ringkas ---------- */
+/* ---------- chart helpers (murni, mudah diuji) ---------- */
+/* chart-helpers:start */
+const MONTHS_SHORT=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+function num(v){ const n=Number(v); return isFinite(n)?n:0; }
+function compactRp(v){
+  v=num(v); const a=Math.abs(v); let out;
+  const trim=x=>String(Math.round(x*10)/10).replace('.',',').replace(',0','');
+  if(a>=1e9) out=trim(a/1e9)+' M';
+  else if(a>=1e6) out=trim(a/1e6)+' jt';
+  else if(a>=1e3) out=trim(a/1e3)+' rb';
+  else out=String(Math.round(a));
+  return (v<0?'-':'')+out;
+}
+/* Normalisasi respons summary_charts jadi selalu 12 bulan (zero-safe). */
+function normalizeChartData(data, year){
+  data=data||{};
+  const byMonth={};
+  (Array.isArray(data.months)?data.months:[]).forEach(m=>{
+    const mo=Math.round(num(m&&m.month));
+    if(mo>=1&&mo<=12) byMonth[mo]=m;
+  });
+  const months=[];
+  for(let mo=1;mo<=12;mo++){
+    const m=byMonth[mo]||{};
+    months.push({year:year, month:mo, label:clean(m.label)||MONTHS_SHORT[mo-1],
+      pemasukan:num(m.pemasukan), pengeluaran:num(m.pengeluaran),
+      client:num(m.client), booking:num(m.booking)});
+  }
+  const years=(Array.isArray(data.available_years)?data.available_years:[])
+    .map(y=>Math.round(num(y))).filter(y=>y>0);
+  return {year:year, months:months, available_years:years};
+}
+/* Jendela tampil: 12 = Jan–Des tahun terpilih; 6 = 6 bulan terakhir
+   s.d. bulan referensi (boleh menyeberang ke tahun sebelumnya). */
+function chartWindow(data, prevData, range, refMonth){
+  const entries=[];
+  if(range===12){
+    data.months.forEach(m=>entries.push(m));
+  }else{
+    for(let k=5;k>=0;k--){
+      const mo=refMonth-k;
+      if(mo>=1) entries.push(data.months[mo-1]);
+      else if(prevData) entries.push(prevData.months[mo+11]);
+      else entries.push({year:data.year-1, month:mo+12, label:MONTHS_SHORT[mo+11],
+        pemasukan:0, pengeluaran:0, client:0, booking:0});
+    }
+  }
+  const ref=data.months[refMonth-1];
+  const prev=refMonth>1 ? data.months[refMonth-2]
+    : (prevData ? prevData.months[11] : null);
+  return {entries:entries, ref:ref, prev:prev};
+}
+function deltaHtml(delta, money, invert, prevLabel){
+  if(delta==null||!isFinite(delta))
+    return '<span class="delta flat">— vs '+esc(prevLabel)+'</span>';
+  if(delta===0)
+    return '<span class="delta flat">Tetap vs '+esc(prevLabel)+'</span>';
+  const good=invert ? delta<0 : delta>0;
+  const amount=money ? rp(Math.abs(delta)) : String(Math.abs(delta));
+  return '<span class="delta '+(good?'good':'bad')+'">'+
+    (delta>0?'▲ ':'▼ ')+esc(amount)+' vs '+esc(prevLabel)+'</span>';
+}
+/* Line chart SVG responsif. series: [{name,color,values}], labels per titik. */
+function lineChartSvg(series, labels, money){
+  const W=340,H=196,padL=46,padR=12,padT=14,padB=26;
+  const iw=W-padL-padR, ih=H-padT-padB;
+  const n=Math.max(1,labels.length);
+  let min=0,max=0;
+  series.forEach(sr=>sr.values.forEach(v=>{ v=num(v); if(v<min)min=v; if(v>max)max=v; }));
+  if(max===min) max=min+1;                 // semua nol: garis datar di dasar
+  if(max>0) max=max*1.08;                   // ruang napas di atas titik tertinggi
+  const x=i=> n===1 ? padL+iw/2 : padL+iw*i/(n-1);
+  const y=v=> padT+ih-(num(v)-min)/(max-min)*ih;
+  const tickLabel=t=> money ? compactRp(t)
+    : String(Math.round(t*10)/10).replace('.',',').replace(',0','');
+  let out='<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Grafik garis">';
+  for(let i=0;i<=3;i++){
+    const t=min+(max-min)*i/3, ty=y(t);
+    out+='<line x1="'+padL+'" y1="'+ty.toFixed(1)+'" x2="'+(W-padR)+'" y2="'+ty.toFixed(1)+
+      '" stroke="#EFE2D2" stroke-width="1"/>'+
+      '<text x="'+(padL-6)+'" y="'+(ty+3).toFixed(1)+'" text-anchor="end" font-size="9.5" fill="#9A8578">'+
+      esc(tickLabel(t))+'</text>';
+  }
+  labels.forEach((lb,i)=>{
+    const anchor=i===n-1&&n>1 ? 'end' : 'middle';
+    out+='<text x="'+x(i).toFixed(1)+'" y="'+(H-8)+'" text-anchor="'+anchor+
+      '" font-size="9.5" fill="#9A8578">'+esc(lb)+'</text>';
+  });
+  series.forEach(sr=>{
+    const pts=sr.values.map((v,i)=>x(i).toFixed(1)+','+y(v).toFixed(1));
+    if(series.length===1&&n>1){
+      out+='<path d="M'+pts.join(' L')+' L'+x(n-1).toFixed(1)+','+y(Math.max(min,0)).toFixed(1)+
+        ' L'+x(0).toFixed(1)+','+y(Math.max(min,0)).toFixed(1)+' Z" fill="'+sr.color+'" opacity="0.10"/>';
+    }
+    if(n>1) out+='<polyline points="'+pts.join(' ')+'" fill="none" stroke="'+sr.color+
+      '" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+    sr.values.forEach((v,i)=>{
+      out+='<circle cx="'+x(i).toFixed(1)+'" cy="'+y(v).toFixed(1)+'" r="3.2" fill="#fff" stroke="'+
+        sr.color+'" stroke-width="2"><title>'+esc(sr.name+' '+labels[i]+': '+(money?rp(v):num(v)))+
+        '</title></circle>';
+    });
+  });
+  return out+'</svg>';
+}
+/* chart-helpers:end */
+
+async function fetchSummaryCharts(year){
+  if(state.summaryCache[year]) return state.summaryCache[year];
+  const json=await apiPost('summary_charts',{year:year},true);
+  const data=normalizeChartData(json.data||{}, year);
+  state.summaryCache[year]=data;
+  const years=new Set(state.summaryYears||[]);
+  data.available_years.forEach(y=>years.add(y));
+  years.add(year);
+  state.summaryYears=[...years].sort((a,b)=>b-a);
+  return data;
+}
+
+/* ---------- Beranda: bersih & minimal ----------
+   Hanya: kartu booking terdekat, client bulan ini, laba bulan ini,
+   dan shortcut input secukupnya. Logo + nama ada di header. */
+async function berandaMonthStats(year, month, bookingsPromise){
+  try{
+    const data=await fetchSummaryCharts(year);
+    const e=data.months[month-1];
+    return {client:e.client, laba:e.pemasukan-e.pengeluaran};
+  }catch(err){
+    if(!state.token) throw err;
+    /* summary_charts belum aktif di backend: hitung dari data mentah. */
+    const ym=year+'-'+String(month).padStart(2,'0');
+    const res=await Promise.all([
+      apiPost('transactions_list',{},true).then(j=>j.data||[]),
+      apiPost('expenses_list',{},true).then(j=>j.data||[]),
+      bookingsPromise
+    ]);
+    const sum=list=>list.filter(t=>clean(t.transaction_date).slice(0,7)===ym)
+      .reduce((acc,t)=>acc+num(t.amount),0);
+    const masuk=sum(res[0].filter(t=>clean(t.transaction_type).toUpperCase()!=='EXPENSE'));
+    const keluar=sum(res[1]);
+    const client=res[2].filter(b=>clean(b.event_date).slice(0,7)===ym &&
+      clean(b.status).toUpperCase()!=='CANCELLED').length;
+    return {client:client, laba:masuk-keluar};
+  }
+}
 async function scrBeranda(){
   const seq=beginScreen();
-  const hour=new Date().getHours();
-  const greet=hour<11?'Selamat pagi':hour<15?'Selamat siang':hour<19?'Selamat sore':'Selamat malam';
-  const name=(state.user&&state.user.fullName)||'Admin';
-  main.innerHTML='<h2>'+greet+', '+esc(name)+'</h2>'+loadingHtml();
-  const now=new Date(), y=now.getFullYear(), m=now.getMonth()+1, tk=todayKey();
-  let s,bookings,blocks,cal;
+  main.innerHTML=loadingHtml();
+  const now=new Date(), year=now.getFullYear(), month=now.getMonth()+1, tk=todayKey();
+  const bookingsPromise=apiPost('bookings_list',{},true)
+    .then(j=>j.data||[]).catch(()=>[]);
+  let bookings, stats;
   try{
-    [s,bookings,blocks,cal]=await Promise.all([
-      apiPost('summary',{period:'all'},true).then(j=>j.data||{}),
-      apiPost('bookings_list',{},true).then(j=>j.data||[]).catch(()=>[]),
-      apiPost('blocks_list',{},true).then(j=>j.data||[]).catch(()=>[]),
-      fetchCalendar(y,m).catch(()=>[])
-    ]);
+    bookings=await bookingsPromise;
+    stats=await berandaMonthStats(year, month, bookingsPromise)
+      .catch(()=>({client:null, laba:null}));
   }catch(e){
     if(stale(seq)||!state.token) return;
-    main.innerHTML='<h2>'+greet+', '+esc(name)+'</h2>'+errHtml(e.message,'retry');
+    main.innerHTML=errHtml(e.message,'retry');
     const r=$('#retry'); if(r) r.onclick=scrBeranda;
     return;
   }
   if(stale(seq)) return;
-  const upcoming=bookings.filter(b=>clean(b.event_date).slice(0,10)>=tk &&
+  const nearest=bookings.filter(b=>clean(b.event_date).slice(0,10)>=tk &&
       clean(b.status).toUpperCase()!=='CANCELLED')
-    .sort((a,b)=>clean(a.event_date).localeCompare(clean(b.event_date)));
-  const todayBookings=upcoming.filter(b=>clean(b.event_date).slice(0,10)===tk);
-  const blockedToday=blocks.some(b=>clean(b.date).slice(0,10)===tk);
-  const todayStatus=todayBookings.length
-    ? 'Ada '+todayBookings.length+' booking hari ini'
-    : (blockedToday||cal.indexOf(tk)>=0 ? 'Hari ini libur / terblokir' : 'Hari ini kosong, siap menerima booking');
+    .sort((a,b)=>(clean(a.event_date)+' '+clean(a.event_time))
+      .localeCompare(clean(b.event_date)+' '+clean(b.event_time)))[0];
   const shortcuts=[
     ['booking',ICON.booking,'Input Client'],['portfolio',ICON.portfolio,'Portfolio'],
-    ['masuk',ICON.masuk,'Pemasukan'],['keluar',ICON.keluar,'Pengeluaran'],
-    ['paket',ICON.paket,'Paket'],['blokir',ICON.blokir,'Blokir Tanggal']
+    ['masuk',ICON.masuk,'Pemasukan'],['keluar',ICON.keluar,'Pengeluaran']
   ];
   main.innerHTML=
-    '<h2>'+greet+', '+esc(name)+'</h2>'+
-    '<div class="card"><div class="flex"><div class="grow">'+
-    '<div class="cat">Hari Ini • '+fmtDate(tk)+'</div>'+
-    '<div class="pkg-name">'+esc(todayStatus)+'</div>'+
-    '<div class="meta">Bulan ini: '+cal.length+' tanggal booked/libur • '+upcoming.length+' booking ke depan</div>'+
-    '</div><button class="detail-link" id="bJadwal">Jadwal ›</button></div></div>'+
-
-    secHead('Booking Terdekat','bBookings')+
-    (upcoming.length?upcoming.slice(0,2).map(bookingCard).join('')
-      :'<div class="empty">Belum ada booking ke depan.</div>')+
-
-    secHead('Keuangan','bFinance')+
+    '<div class="home-label">Booking Terdekat</div>'+
+    (nearest
+      ? '<div class="card hero-booking" data-bid="'+esc(nearest.booking_id)+'">'+
+        '<div class="flex"><div class="grow"><div class="hb-label">Booking Terdekat</div>'+
+        '<div class="hb-name">'+esc(clean(nearest.client_name)||'-')+'</div>'+
+        '<div class="hb-meta">'+esc(clean(nearest.package_name_snapshot)||clean(nearest.package_name)||'-')+
+        ' • '+fmtDate(clean(nearest.event_date))+
+        (clean(nearest.event_time)?' • '+esc(clean(nearest.event_time)):'')+'</div></div>'+
+        '<span class="badge">'+esc(clean(nearest.status).toUpperCase()||'-')+'</span></div></div>'
+      : '<div class="card hero-booking"><div class="hb-label">Booking Terdekat</div>'+
+        '<div class="hb-empty">Belum ada booking ke depan</div>'+
+        '<div class="hb-meta">Booking baru akan muncul di sini.</div></div>')+
     '<div class="statgrid">'+
-    '<div class="stat goldcard"><div class="v">'+rp(s.laba)+'</div><div class="k">Laba</div></div>'+
-    '<div class="stat"><div class="v">'+(s.total_booking||0)+'</div><div class="k">Total Booking</div></div>'+
-    '<div class="stat"><div class="v">'+rp(s.total_pendapatan)+'</div><div class="k">Pendapatan</div></div>'+
-    '<div class="stat"><div class="v">'+rp(s.total_pengeluaran)+'</div><div class="k">Pengeluaran</div></div>'+
+    '<div class="stat"><div class="v">'+(stats.client==null?'—':stats.client)+'</div>'+
+    '<div class="k">Client Bulan Ini</div></div>'+
+    '<div class="stat goldcard"><div class="v">'+(stats.laba==null?'—':rp(stats.laba))+'</div>'+
+    '<div class="k">Laba Bulan Ini</div></div>'+
     '</div>'+
-
-    '<h3>Input Cepat</h3>'+
+    '<div class="home-label">Input Cepat</div>'+
     '<div class="hub">'+shortcuts.map(i=>
-      '<button data-short="'+i[0]+'"><span class="ic">'+i[1]+'</span><span class="lb">'+i[2]+'</span></button>').join('')+'</div>';
-  $('#bJadwal').onclick=()=>go('jadwal','jadwal');
-  $('#bBookings').onclick=()=>go('summary','bookings');
-  $('#bFinance').onclick=()=>{ state.financeBack='summary'; state.financeTab='in'; go('summary','finance'); };
-  wireBookingCards('summary');
+      '<button data-short="'+i[0]+'"><span class="ic">'+i[1]+'</span>'+
+      '<span class="lb">'+i[2]+'</span></button>').join('')+'</div>';
+  wireBookingCards('beranda');
   document.querySelectorAll('[data-short]').forEach(b=>{
     b.onclick=()=>{
       const k=b.dataset.short;
       state.editingPackage=null; state.editingPortfolio=null; state.pendingPhoto=null;
       if(k==='booking'){ state.bookingRoot=false; go('input','bookingForm'); }
-      else if(k==='paket') go('input','packageInput');
       else if(k==='portfolio') go('input','portfolioInput');
-      else if(k==='blokir') go('input','blocks');
       else { state.financeTab=(k==='masuk'?'in':'out'); state.financeBack='hub'; go('input','finance'); }
     };
   });
 }
 
-/* ---------- Summary: cuplikan + Lihat Detail ---------- */
+/* ---------- Summary: HANYA 2 line chart ----------
+   1) Pemasukan vs pengeluaran per bulan. 2) Jumlah client per bulan.
+   Data: action summary_charts {year}. */
+function summaryControlsHtml(year){
+  const years=new Set(state.summaryYears||[]);
+  years.add(year); years.add(new Date().getFullYear());
+  const options=[...years].sort((a,b)=>b-a).map(y=>
+    '<option value="'+y+'"'+(y===year?' selected':'')+'>'+y+'</option>').join('');
+  return '<div class="chart-controls">'+
+    '<select id="sumYear" aria-label="Pilih tahun">'+options+'</select>'+
+    '<div class="seg" role="group" aria-label="Rentang bulan">'+
+    '<button data-range="6" class="'+(state.summaryRange===6?'active':'')+'">6 Bulan</button>'+
+    '<button data-range="12" class="'+(state.summaryRange===12?'active':'')+'">12 Bulan</button>'+
+    '</div></div>';
+}
+function wireSummaryControls(){
+  const sel=$('#sumYear');
+  if(sel) sel.onchange=()=>{ state.summaryYear=Number(sel.value); scrSummary(); };
+  document.querySelectorAll('[data-range]').forEach(b=>{
+    b.onclick=()=>{
+      const r=Number(b.dataset.range);
+      if(r!==state.summaryRange){ state.summaryRange=r; scrSummary(); }
+    };
+  });
+}
 async function scrSummary(){
   const seq=beginScreen();
-  main.innerHTML='<h2>Summary</h2>'+loadingHtml();
-  const now=new Date(), y=now.getFullYear(), m=now.getMonth()+1;
-  const ny=m===12?y+1:y, nm=m===12?1:m+1;
-  let s,bookings,packages,portfolio,blocks,calA,calB;
+  const now=new Date(), curYear=now.getFullYear(), curMonth=now.getMonth()+1;
+  if(!state.summaryYear) state.summaryYear=curYear;
+  const year=state.summaryYear;
+  const refMonth=year===curYear ? curMonth : 12;
+  if(!state.summaryCache[year]){
+    main.innerHTML='<h2>Summary</h2>'+summaryControlsHtml(year)+loadingHtml();
+    wireSummaryControls();
+  }
+  let data, prevData=null;
   try{
-    [s,bookings,packages,portfolio,blocks,calA,calB]=await Promise.all([
-      apiPost('summary',{period:'all'},true).then(j=>j.data||{}),
-      apiPost('bookings_list',{},true).then(j=>j.data||[]).catch(()=>[]),
-      apiPost('packages_list',{},true).then(j=>j.data||[]).catch(()=>[]),
-      apiPost('portfolio_list',{},true).then(j=>j.data||[]).catch(()=>[]),
-      apiPost('blocks_list',{},true).then(j=>j.data||[]).catch(()=>[]),
-      fetchCalendar(y,m).catch(()=>[]),
-      fetchCalendar(ny,nm).catch(()=>[])
-    ]);
+    data=await fetchSummaryCharts(year);
+    const needPrev=refMonth===1||(state.summaryRange===6&&refMonth<6);
+    if(needPrev){
+      try{ prevData=await fetchSummaryCharts(year-1); }catch(e){ prevData=null; }
+    }
   }catch(e){
     if(stale(seq)||!state.token) return;
-    main.innerHTML='<h2>Summary</h2>'+errHtml(e.message,'retry');
+    main.innerHTML='<h2>Summary</h2>'+summaryControlsHtml(year)+
+      errHtml('Gagal memuat grafik: '+e.message,'retry');
+    wireSummaryControls();
     const r=$('#retry'); if(r) r.onclick=scrSummary;
     return;
   }
   if(stale(seq)) return;
-  const counts=s.bookings||{};
-  const latest=sortBookings(bookings).slice(0,3);
-  const upcoming=upcomingDates(calA.concat(calB),blocks);
-  main.innerHTML=
-    '<h2>Summary</h2>'+
-    '<div class="meta" style="margin-bottom:12px">Halo, '+esc((state.user&&state.user.fullName)||'Admin')+'</div>'+
-
-    secHead('Keuangan','dFinance')+
-    '<div class="statgrid">'+
-    '<div class="stat goldcard"><div class="v">'+rp(s.laba)+'</div><div class="k">Laba</div></div>'+
-    '<div class="stat"><div class="v">'+(s.total_booking||0)+'</div><div class="k">Total Booking</div></div>'+
-    '<div class="stat"><div class="v">'+rp(s.total_pendapatan)+'</div><div class="k">Pendapatan</div></div>'+
-    '<div class="stat"><div class="v">'+rp(s.total_pengeluaran)+'</div><div class="k">Pengeluaran</div></div>'+
-    '</div>'+
-    '<div class="meta" style="margin:10px 2px 0">Pending '+(counts.pending||0)+' • Confirmed '+(counts.confirmed||0)+
-    ' • Selesai '+(counts.completed||0)+' • Batal '+(counts.cancelled||0)+'</div>'+
-
-    secHead('Booking Terbaru','dBookings')+
-    (latest.length?latest.map(bookingCard).join(''):'<div class="empty">Belum ada booking.</div>')+
-
-    secHead('Jadwal Terdekat','dJadwal')+
-    upcomingHtml(upcoming,3)+
-
-    secHead('Paket','dPaket')+
-    (packages.length?packages.slice(0,3).map(p=>
-      '<div class="card"><div class="flex"><div class="grow">'+
-      '<div class="pkg-name">'+esc(clean(p.package_name))+'</div>'+
-      '<div class="meta">'+esc(clean(p.status)||'ACTIVE')+(clean(p.duration)?' • '+esc(clean(p.duration))+' menit':'')+'</div></div>'+
-      '<div class="price" style="font-size:16px">'+rpPkg(p.price)+'</div></div></div>').join('')
-      :'<div class="empty">Belum ada paket.</div>')+
-
-    secHead('Portfolio','dPortfolio')+
-    (portfolio.length
-      ? '<div class="card"><div class="meta">'+portfolio.length+' foto portfolio tersimpan</div></div>'
-      : '<div class="empty">Belum ada portfolio. Tambahkan lewat Input › Portfolio.</div>');
-  $('#dFinance').onclick=()=>{ state.financeBack='summary'; state.financeTab='in'; go('summary','finance'); };
-  $('#dBookings').onclick=()=>go('summary','bookings');
-  $('#dJadwal').onclick=()=>go('jadwal','jadwal');
-  $('#dPaket').onclick=()=>go('summary','paket');
-  $('#dPortfolio').onclick=()=>{ state.editingPortfolio=null; state.pendingPhoto=null; go('input','portfolioInput'); };
-  wireBookingCards('summary');
+  const win=chartWindow(data, prevData, state.summaryRange, refMonth);
+  const labels=win.entries.map(e=>MONTHS_SHORT[e.month-1]);
+  const refLabel=year===curYear
+    ? 'Bulan ini • '+MONTHS[curMonth-1]+' '+year
+    : MONTHS[11]+' '+year;
+  const prevLabel=MONTHS_SHORT[refMonth===1?11:refMonth-2];
+  const delta=key=>win.prev ? win.ref[key]-win.prev[key] : null;
+  const legend=items=>'<div class="legend-line">'+items.map(i=>
+    '<span class="li"><span class="sw" style="background:'+i[1]+'"></span>'+esc(i[0])+'</span>').join('')+'</div>';
+  main.innerHTML='<h2>Summary</h2>'+summaryControlsHtml(year)+
+    '<div class="card chart-card"><div class="chart-head">'+
+    '<div class="chart-title">Pemasukan vs Pengeluaran</div>'+
+    '<div class="chart-sub">'+esc(refLabel)+' • per bulan</div></div>'+
+    '<div class="chart-stats">'+
+    '<div class="cstat"><div class="ck">Pemasukan</div><div class="cv">'+rp(win.ref.pemasukan)+'</div>'+
+    deltaHtml(delta('pemasukan'),true,false,prevLabel)+'</div>'+
+    '<div class="cstat"><div class="ck">Pengeluaran</div><div class="cv">'+rp(win.ref.pengeluaran)+'</div>'+
+    deltaHtml(delta('pengeluaran'),true,true,prevLabel)+'</div></div>'+
+    legend([['Pemasukan','#4E7A5A'],['Pengeluaran','#B5544A']])+
+    lineChartSvg([
+      {name:'Pemasukan',color:'#4E7A5A',values:win.entries.map(e=>e.pemasukan)},
+      {name:'Pengeluaran',color:'#B5544A',values:win.entries.map(e=>e.pengeluaran)}
+    ],labels,true)+'</div>'+
+    '<div class="card chart-card"><div class="chart-head">'+
+    '<div class="chart-title">Jumlah Client</div>'+
+    '<div class="chart-sub">'+esc(refLabel)+' • per bulan</div></div>'+
+    '<div class="chart-stats single">'+
+    '<div class="cstat"><div class="ck">Client</div><div class="cv">'+win.ref.client+'</div>'+
+    deltaHtml(delta('client'),false,false,prevLabel)+'</div></div>'+
+    legend([['Client','#B76E79']])+
+    lineChartSvg([
+      {name:'Client',color:'#B76E79',values:win.entries.map(e=>e.client)}
+    ],labels,false)+'</div>';
+  wireSummaryControls();
 }
 
 /* ---------- Daftar booking lengkap + detail ---------- */
@@ -675,9 +893,11 @@ async function scrBookings(){
 }
 async function scrBookingDetail(){
   const seq=beginScreen();
-  const backLabel=state.bookingBack==='bookings'?'Semua Booking':'Summary';
+  const backLabel=state.bookingBack==='bookings'?'Semua Booking':
+    (state.bookingBack==='beranda'?'Beranda':'Summary');
+  const backTab=state.bookingBack==='beranda'?'beranda':'summary';
   main.innerHTML=backHead('Detail Booking',backLabel)+loadingHtml();
-  wireBack('summary',state.bookingBack);
+  wireBack(backTab,state.bookingBack);
   try{
     const json=await apiPost('booking_detail',{booking_id:state.detailBookingId},true);
     if(stale(seq)) return;
@@ -696,7 +916,7 @@ async function scrBookingDetail(){
       row('Pengeluaran Terkait',rp(d.expense_total))+
       '<div class="kv"><span class="k">Laba</span><span class="v" style="color:var(--brown)">'+rp(d.laba)+'</span></div></div>'+
       '<button class="btn danger" id="delBooking">Hapus Booking</button>';
-    wireBack('summary',state.bookingBack);
+    wireBack(backTab,state.bookingBack);
     $('#delBooking').onclick=async()=>{
       const label='booking '+(clean(b.client_name)||'')+' ('+fmtDate(clean(b.event_date))+')';
       if(!await confirmDelete(label)) return;
@@ -709,7 +929,7 @@ async function scrBookingDetail(){
   }catch(e){
     if(stale(seq)||!state.token) return;
     main.innerHTML=backHead('Detail Booking',backLabel)+errHtml(e.message,'retry');
-    wireBack('summary',state.bookingBack);
+    wireBack(backTab,state.bookingBack);
     const r=$('#retry'); if(r) r.onclick=scrBookingDetail;
   }
 }
@@ -1084,8 +1304,11 @@ async function processPhoto(file){
   }
   const srcW=bitmap.width||bitmap.naturalWidth, srcH=bitmap.height||bitmap.naturalHeight;
   if(!srcW||!srcH) throw new Error('Foto tidak dapat dibaca (ukuran tidak terdeteksi). Coba foto lain ya.');
+  /* Target <= 1 MB JPEG (base64 ~1,33 MB) supaya upload ke Apps
+     Script ringan & tidak timeout di koneksi mobile. */
+  const TARGET=1000000;
   let maxSide=1600, blob=null, w=0, h=0;
-  for(let attempt=0;attempt<4;attempt++){
+  for(let attempt=0;attempt<5;attempt++){
     const scale=Math.min(1,maxSide/Math.max(srcW,srcH));
     w=Math.max(1,Math.round(srcW*scale)); h=Math.max(1,Math.round(srcH*scale));
     const canvas=document.createElement('canvas'); canvas.width=w; canvas.height=h;
@@ -1093,20 +1316,28 @@ async function processPhoto(file){
     ctx.fillStyle='#FFFFFF'; ctx.fillRect(0,0,w,h); // PNG transparan -> latar putih
     ctx.drawImage(bitmap,0,0,w,h);
     blob=null;
-    for(const q of [0.85,0.75,0.65]){
+    for(const q of [0.82,0.72,0.62,0.52]){
       blob=await canvasToBlob(canvas,q);
-      if(blob && blob.size<=2200000) break;
+      if(blob && blob.size<=TARGET) break;
     }
-    if(blob && blob.size<=2200000) break;
-    maxSide=Math.round(maxSide*0.75); // masih kegedean: kecilkan lagi
+    if(blob && blob.size<=TARGET) break;
+    if(maxSide<=800) break;
+    maxSide=Math.max(800,Math.round(maxSide*0.75)); // masih kegedean: kecilkan lagi
   }
   if(bitmap.close) bitmap.close();
   if(!blob||!blob.size) throw new Error('Foto gagal diproses di browser ini. Coba foto lain ya.');
   const base64=await blobToBase64(blob);
   if(!base64) throw new Error('Foto gagal dibaca. Coba pilih ulang fotonya ya.');
+  if(base64.indexOf('data:')===0||/[^A-Za-z0-9+/=]/.test(base64))
+    throw new Error('Hasil konversi foto tidak valid (base64 rusak). Coba pilih ulang fotonya ya.');
+  if(base64.length>1600000)
+    throw new Error('Foto hasil kompres masih terlalu besar untuk diupload ('+
+      Math.round(blob.size/1024)+' KB). Coba foto dengan resolusi lebih kecil ya.');
   return {
     base64:base64, mime_type:'image/jpeg',
-    filename:(file.name||'portfolio').replace(/\.[^.]*$/,'')+'.jpg',
+    filename:((file.name||'portfolio').replace(/\.[^.]*$/,'')
+      .replace(/[^\w-]+/g,'-').replace(/^-+|-+$/g,'')||'portfolio')+'.jpg',
+    uploadedUrl:'',
     width:w, height:h, size:blob.size,
     previewUrl:URL.createObjectURL(blob)
   };
@@ -1170,7 +1401,7 @@ async function scrPortfolioInput(){
     (ed&&clean(ed.image_url)?imgTag(clean(ed.image_url),{size:800,alt:clean(ed.title),
       cls:''}).replace('<img ','<img style="width:100%;height:210px;object-fit:cover;border-radius:13px" '):'')+
     '<label>'+(ed?'Ganti Foto (opsional)':'Foto *')+'</label>'+
-    '<input id="pf_file" type="file" accept="image/*">'+
+    '<input id="pf_file" type="file" accept="image/*,.heic,.heif">'+
     '<img id="pf_preview" alt="Pratinjau foto">'+
     '<div class="meta" id="pf_status" style="margin-top:6px"></div>'+
     '<label>Judul *</label><select id="pf_title">'+
@@ -1251,11 +1482,13 @@ async function scrPortfolioInput(){
       state.pendingPhoto=photo;
       preview.src=photo.previewUrl; preview.style.display='block';
       status.textContent='✅ Foto siap: '+photo.width+'×'+photo.height+'px, '+
-        Math.max(1,Math.round(photo.size/1024))+' KB (JPEG). Tinggal isi judul lalu simpan.';
+        Math.max(1,Math.round(photo.size/1024))+' KB (JPEG, siap kirim ~'+
+        Math.max(1,Math.round(photo.base64.length/1024))+' KB). Tinggal isi judul lalu simpan.';
     }catch(e){
       state.pendingPhoto=null;
       status.textContent='';
-      msg.className='msg err'; msg.textContent=e.message;
+      msg.className='msg err';
+      msg.textContent='Gagal di langkah memproses foto: '+e.message;
     }finally{
       state.photoBusy=false; saveBtn.disabled=false;
     }
@@ -1270,18 +1503,34 @@ async function scrPortfolioInput(){
       msg.textContent='Pilih foto dulu ya, tunggu sampai muncul tulisan "Foto siap", baru simpan.';
       window.scrollTo(0,0); return;
     }
-    saveBtn.disabled=true; saveBtn.textContent='Mengunggah…';
+    const btnLabel=ed?'Simpan Perubahan':'Tambah Portfolio';
+    saveBtn.disabled=true;
+    msg.className='msg'; msg.textContent='';
+    let step='upload foto';
     try{
       let imageUrl=ed?clean(ed.image_url):'';
       if(state.pendingPhoto){
-        const up=await apiPost('portfolio_upload_image',{
-          base64:state.pendingPhoto.base64,
-          filename:state.pendingPhoto.filename,
-          mime_type:state.pendingPhoto.mime_type
-        },true);
-        imageUrl=up.image_url;
-        if(!imageUrl) throw new Error('Upload foto belum berhasil, coba lagi ya.');
+        if(state.pendingPhoto.uploadedUrl){
+          imageUrl=state.pendingPhoto.uploadedUrl; // retry: jangan upload ulang
+        }else{
+          saveBtn.textContent='Mengunggah foto…';
+          status.textContent='Mengunggah foto ('+
+            Math.max(1,Math.round(state.pendingPhoto.size/1024))+' KB) ke server…';
+          const up=await apiPost('portfolio_upload_image',{
+            base64:state.pendingPhoto.base64,
+            filename:state.pendingPhoto.filename,
+            mime_type:state.pendingPhoto.mime_type
+          },true);
+          imageUrl=clean(up.image_url)||clean(up.data&&up.data.image_url);
+          if(!imageUrl)
+            throw new Error('server tidak mengembalikan image_url (field respons: '+
+              (Object.keys(up).join(', ')||'kosong')+').');
+          state.pendingPhoto.uploadedUrl=imageUrl;
+        }
       }
+      step='simpan data portfolio';
+      saveBtn.textContent='Menyimpan data…';
+      status.textContent='Foto terupload. Menyimpan data portfolio…';
       const data={title:title,category:currentCat(),image_url:imageUrl,
         description:$('#pf_desc').value.trim(),status:$('#pf_status').value};
       if(ed){ data.portfolio_id=ed.portfolio_id; await apiPost('portfolio_update',data,true); }
@@ -1290,8 +1539,15 @@ async function scrPortfolioInput(){
       state.lastPortfolio=data;
       toast('✅ Portfolio tersimpan.'); scrPortfolioInput(); window.scrollTo(0,0);
     }catch(e){
-      msg.className='msg err'; msg.textContent=e.message; window.scrollTo(0,0);
-      saveBtn.disabled=false; saveBtn.textContent=ed?'Simpan Perubahan':'Tambah Portfolio';
+      const detail=(e.action?' ['+e.action+(e.status?' • HTTP '+e.status:'')+']':'');
+      msg.className='msg err';
+      msg.textContent='Gagal di langkah '+step+detail+': '+e.message+'\n'+
+        (step==='upload foto'
+          ? 'Foto belum tersimpan. Periksa koneksi, lalu ketuk "'+btnLabel+'" lagi — foto yang sudah dipilih tidak perlu dipilih ulang.'
+          : 'Foto sudah terupload, datanya yang belum tersimpan. Ketuk "'+btnLabel+'" lagi — foto tidak akan diupload ulang.');
+      status.textContent='';
+      window.scrollTo(0,0);
+      saveBtn.disabled=false; saveBtn.textContent=btnLabel;
     }
   };
   const pc=$('#pf_cancel');
@@ -1348,14 +1604,14 @@ async function scrFinance(){
     'Lainnya':[]
   };
   const cats=Object.keys(templates), firstCat=cats[0];
+  /* Tanpa picker pemasukan/pengeluaran di dalam: jenis terkunci
+     mengikuti pilihan masuk (hub Input / shortcut Beranda). */
   main.innerHTML=backHead(title,backLabel)+
-    '<div class="tabs"><button id="tabIn" class="'+(isIn?'active':'')+'">Pemasukan</button>'+
-    '<button id="tabOut" class="'+(!isIn?'active':'')+'">Pengeluaran</button></div>'+
     '<div class="stat" style="margin-bottom:12px"><div class="v" style="color:'+(isIn?'var(--green)':'var(--red)')+'">'+
     rp(total)+'</div><div class="k">Total '+(isIn?'Pemasukan':'Pengeluaran')+' ('+list.length+' data)</div></div>'+
     (fromSummary
       ? '<button class="btn gold" id="goInput" style="margin-bottom:12px">Input '+(isIn?'Pemasukan':'Pengeluaran')+'</button>'
-      : '<div class="card"><h3 style="margin-top:0">Input '+(isIn?'Pemasukan':'Pengeluaran')+'</h3>'+
+      : '<div class="card"><h3 style="margin-top:0">Catat '+(isIn?'Pemasukan':'Pengeluaran')+'</h3>'+
         '<label>Tanggal *</label><input id="fn_date" type="date" value="'+todayKey()+'">'+
         '<label>Kategori</label><select id="fn_cat">'+
           cats.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('')+'</select>'+
@@ -1382,8 +1638,6 @@ async function scrFinance(){
         '</div></div></div>';
     }).join(''):'<div class="empty">Belum ada data.</div>');
   wireBack(backTab,backView);
-  $('#tabIn').onclick=()=>{ state.financeTab='in'; scrFinance(); };
-  $('#tabOut').onclick=()=>{ state.financeTab='out'; scrFinance(); };
   const gi=$('#goInput');
   if(gi) gi.onclick=()=>{ state.financeBack='hub'; go('input','finance'); };
   const catSel=$('#fn_cat');

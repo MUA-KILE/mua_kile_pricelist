@@ -1,5 +1,5 @@
 /* MUA Kile PWA service worker: cache shell, network-first untuk API. */
-const CACHE = 'mua-kile-v2';
+const CACHE = 'mua-kile-v3';
 const SHELL = [
   './',
   './index.html',
