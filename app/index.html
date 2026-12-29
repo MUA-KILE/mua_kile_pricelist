@@ -18,6 +18,13 @@
   --cream:#FAF5EE; --brown:#4A1020; --gold:#C6A15B; --rose:#B76E79; --maroon:#360614;
   --ink:#3A2430; --muted:#9A8578; --card:#FFFFFF; --line:#EFE2D2;
   --red:#A63A50; --green:#4E7A5A; --radius:20px; --nav-h:68px;
+  /* Warna status kalender: satu sumber untuk sel tanggal DAN
+     bulatan legenda, supaya keduanya selalu sinkron persis. */
+  --cal-avail-bg:#FFFFFF;   --cal-avail-fg:#3F7A52;   --cal-avail-line:#A9CBB2;
+  --cal-booked-bg:#B4232A;  --cal-booked-fg:#FFFFFF;  --cal-booked-line:#B4232A;
+  --cal-done-bg:#A66A5E;    --cal-done-fg:#FFFFFF;    --cal-done-line:#A66A5E;
+  --cal-blocked-bg:#360614; --cal-blocked-fg:#FFF7EA; --cal-blocked-line:#360614;
+  --cal-past-bg:#F1EAE0;    --cal-past-fg:#B4A48F;    --cal-past-line:#E7DCC9;
 }
 *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
@@ -86,15 +93,27 @@ nav#bottom button.active .ic{color:var(--gold)}
 .cal .dow{font-size:11px;font-weight:700;color:var(--muted);padding:4px 0}
 .cal .day{padding:11px 0;border-radius:11px;background:#fff;border:1px solid var(--line);font-weight:600;font-size:14px}
 .cal .day.empty{background:transparent;border:0}
-.cal .day.booked{background:#F7E3DE;color:var(--red);border-color:#EBC9C1}
-.cal .day.blocked{background:var(--maroon);color:#FFF7EA;border-color:var(--maroon)}
+/* Tersedia: putih-hijau. Booked (mendatang): merah terisi.
+   Selesai (booking lewat): rose gold gelap/cokelat muda terisi,
+   teks putih. Diblokir: marun. Lewat kosong: krem. */
+.cal .day.avail{background:var(--cal-avail-bg);color:var(--cal-avail-fg);border-color:var(--cal-avail-line)}
+.cal .day.booked{background:var(--cal-booked-bg);color:var(--cal-booked-fg);border-color:var(--cal-booked-line)}
+.cal .day.done{background:var(--cal-done-bg);color:var(--cal-done-fg);border-color:var(--cal-done-line)}
+.cal .day.blocked{background:var(--cal-blocked-bg);color:var(--cal-blocked-fg);border-color:var(--cal-blocked-line)}
+.cal .day.past{background:var(--cal-past-bg);color:var(--cal-past-fg);border-color:var(--cal-past-line)}
 .cal .day.clickable{cursor:pointer}
 .cal .day.clickable:active{transform:scale(.96)}
-.cal .day.avail{background:#E7F1E9;color:var(--green);border-color:#CBE0D0}
-.cal .day.past{background:#F1EAE0;color:#B4A48F}
 .cal .day.today{outline:2px solid var(--gold);outline-offset:-2px}
-.legend{display:flex;gap:16px;font-size:12.5px;color:var(--muted);margin-top:12px;flex-wrap:wrap}
-.dot{display:inline-block;width:11px;height:11px;border-radius:4px;margin-right:5px;vertical-align:-1px}
+.legend{display:flex;gap:10px 14px;font-size:12.5px;color:var(--muted);margin-top:12px;flex-wrap:wrap}
+.legend>span{display:inline-flex;align-items:center}
+/* Bulatan legenda memakai variabel yang sama persis dengan sel
+   tanggal di atas (background, teks tidak relevan, border). */
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;flex:none;border:1px solid transparent}
+.dot.avail{background:var(--cal-avail-bg);border-color:var(--cal-avail-line)}
+.dot.booked{background:var(--cal-booked-bg);border-color:var(--cal-booked-line)}
+.dot.done{background:var(--cal-done-bg);border-color:var(--cal-done-line)}
+.dot.blocked{background:var(--cal-blocked-bg);border-color:var(--cal-blocked-line)}
+.dot.past{background:var(--cal-past-bg);border-color:var(--cal-past-line)}
 .statgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
 .stat .v{font-size:19px;font-weight:800;color:var(--brown);word-break:break-word}
@@ -181,8 +200,19 @@ h2{font-family:Georgia,'Times New Roman',serif;font-weight:600;font-size:25px;co
 .btn.danger{background:#B5544A;color:#FFF9F4;border:1px solid #D8A7A0;box-shadow:none}
 .btn.small{border-radius:12px;padding:9px 14px}
 input,select,textarea{border-radius:14px;border:1px solid #E8DCC8;background:#FFFDF9;padding:13px 14px}
+/* Spacing form konsisten di semua form (portfolio, paket, booking,
+   keuangan, blokir, login): label rapat ke inputnya (5px), jarak
+   antar-field 14px. Input display:block supaya tidak ada celah
+   garis dasar inline yang membuat label (mis. Deskripsi) terlihat
+   jauh dari garis/input di bawahnya. */
+input,select,textarea{display:block;margin:0}
 input:focus,select:focus,textarea:focus{border-color:var(--rose);box-shadow:0 0 0 3px rgba(183,110,121,.14)}
-label{color:var(--maroon);letter-spacing:.4px;margin:16px 0 6px}
+label{color:var(--maroon);letter-spacing:.4px;margin:14px 0 5px;line-height:1.25}
+.card>label:first-child{margin-top:0}
+.card h3+label,.card h3+.msg+label{margin-top:6px}
+.card>.msg:first-child+label{margin-top:2px}
+.chips:empty{display:none}
+#pf_status:empty{display:none}
 nav#bottom{background:rgba(255,253,250,.94);backdrop-filter:blur(12px);border-top:1px solid rgba(198,161,91,.4)}
 nav#bottom button{padding:9px 0 8px;font-size:10.5px;letter-spacing:.8px;text-transform:uppercase}
 nav#bottom button .ic{display:flex;justify-content:center;margin-bottom:3px}
@@ -319,6 +349,10 @@ function toast(text){
 function loadingHtml(){return '<div class="loading"><div class="spinner"></div>Memuat…</div>';}
 function errHtml(msg, retryId){
   return '<div class="msg err">'+esc(msg)+'</div>'+(retryId?'<button class="btn ghost" id="'+retryId+'">Coba Lagi</button>':'');
+}
+/* Detail teknis error backend, mis. " [blocks_create • HTTP 500]". */
+function errDetail(e){
+  return e&&e.action?' ['+e.action+(e.status?' • HTTP '+e.status:'')+']':'';
 }
 function beginScreen(){ return ++state.seq; }
 function stale(seq){ return seq!==state.seq; }
@@ -1098,7 +1132,11 @@ function dayDetailHtml(d){
 async function showDayDetail(key, blocks){
   let d;
   try{ d=(await apiPost('bookings_by_date',{date:key},true)).data||{}; }
-  catch(e){ toast('❌ '+e.message); return; }
+  catch(e){
+    await infoModal('Gagal memuat detail '+fmtDate(key),
+      esc('Error dari server'+errDetail(e)+': '+e.message), []);
+    return;
+  }
   const block=(d.blocks&&d.blocks[0])||
     (blocks||[]).find(b=>clean(b.date).slice(0,10)===key);
   const actions=block?[{id:'unblock',label:'Hapus Blokir',cls:'danger'}]:[];
@@ -1107,7 +1145,10 @@ async function showDayDetail(key, blocks){
     if(!await confirmDelete('blokir tanggal '+fmtDate(key))) return;
     try{ await apiPost('blocks_delete',{block_id:block.block_id},true);
       toast('Blokir dilepas.'); scrJadwal(); }
-    catch(e){ toast('❌ '+e.message); }
+    catch(e){
+      await infoModal('Gagal melepas blokir '+fmtDate(key),
+        esc('Error dari server'+errDetail(e)+': '+e.message), []);
+    }
   }
 }
 async function scrJadwal(){
@@ -1116,11 +1157,14 @@ async function scrJadwal(){
   if(!state.calYear){ state.calYear=now.getFullYear(); state.calMonth=now.getMonth()+1; }
   const y=state.calYear, m=state.calMonth;
   main.innerHTML='<h2>Jadwal</h2>'+loadingHtml();
-  let booked,blocks;
+  let booked,blocks,blocksErr=null;
   try{
     [booked,blocks]=await Promise.all([
       fetchCalendar(y,m),
-      apiPost('blocks_list',{},true).then(j=>j.data||[]).catch(()=>[])
+      /* Error blokir jangan ditelan diam-diam: kalender tetap
+         tampil, tapi pesan backend ditunjukkan jelas di atasnya. */
+      apiPost('blocks_list',{},true).then(j=>j.data||[])
+        .catch(e=>{ blocksErr=e; return []; })
     ]);
   }catch(e){
     if(stale(seq)||!state.token) return;
@@ -1139,24 +1183,33 @@ async function scrJadwal(){
   for(let d=1;d<=days;d++){
     const key=y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');
     // bookedDates kalender publik sudah termasuk blokir, jadi
-    // booking/request asli = booked dikurangi blokir. Booking
-    // lampau yang sudah selesai tetap booked & bisa diklik.
+    // booking/request asli = booked dikurangi blokir.
+    // Booking mendatang (termasuk hari ini) = booked (merah),
+    // booking yang sudah lewat = done/Selesai (rose gold gelap),
+    // diblokir = marun, lewat tanpa booking = past (krem),
+    // selain itu tersedia (putih-hijau). Semua tetap bisa diklik:
+    // booked/done/blocked membuka detail, avail input client.
     const hasBooking=bookedSet.has(key)&&!blockedSet.has(key);
-    const cls=hasBooking?'booked':(blockedSet.has(key)?'blocked':
-      (key<tk?'past':'avail'));
+    const cls=blockedSet.has(key)?'blocked':
+      hasBooking?(key<tk?'done':'booked'):
+      (key<tk?'past':'avail');
     cells+='<div class="day '+cls+' clickable'+(key===tk?' today':'')+
       '" data-date="'+key+'" data-state="'+cls+'">'+d+'</div>';
   }
   const upcoming=upcomingDates(booked,blocks);
   main.innerHTML='<h2>Jadwal</h2>'+
     '<div class="meta" style="margin:-6px 0 12px">Klik tanggal kosong untuk input client, tanggal booked untuk lihat detail makeup hari itu.</div>'+
+    (blocksErr?'<div class="msg err">Gagal memuat tanggal terblokir dari server'+
+      esc(errDetail(blocksErr))+': '+esc(blocksErr.message)+
+      '\nKalender tetap ditampilkan, tapi tanggal diblokir mungkin belum terlihat.</div>':'')+
     '<div class="card">'+
     '<div class="cal-head"><button id="prevM">‹</button><div class="m">'+MONTHS[m-1]+' '+y+'</div><button id="nextM">›</button></div>'+
     '<div class="cal">'+cells+'</div>'+
-    '<div class="legend"><span><span class="dot" style="background:#E7F1E9;border:1px solid #CBE0D0"></span>Tersedia</span>'+
-    '<span><span class="dot" style="background:#F7E3DE;border:1px solid #EBC9C1"></span>Booked</span>'+
-    '<span><span class="dot" style="background:var(--maroon)"></span>Diblokir</span>'+
-    '<span><span class="dot" style="background:#F1EAE0"></span>Lewat</span></div></div>'+
+    '<div class="legend"><span><span class="dot avail"></span>Tersedia</span>'+
+    '<span><span class="dot booked"></span>Booked</span>'+
+    '<span><span class="dot done"></span>Selesai</span>'+
+    '<span><span class="dot blocked"></span>Diblokir</span>'+
+    '<span><span class="dot past"></span>Lewat</span></div></div>'+
     '<button class="btn gold" id="blokirBtn">Blokir Tanggal</button>'+
     '<h3>Booked / Terblokir ke Depan</h3>'+upcomingHtml(upcoming,0);
   $('#prevM').onclick=()=>{ state.calMonth--; if(state.calMonth<1){state.calMonth=12;state.calYear--;} scrJadwal(); };
@@ -1295,6 +1348,7 @@ async function scrBlocks(){
   main.innerHTML=backHead('Blokir Tanggal','Input')+
     '<div class="card"><h3 style="margin-top:0">Blokir Tanggal Baru</h3>'+
     '<div class="meta">Tanggal yang diblokir tidak bisa menerima booking.</div>'+
+    '<div class="msg" id="b_msg" style="margin:12px 0 0"></div>'+
     '<label>Tanggal *</label><input id="b_date" type="date">'+
     '<label>Alasan</label><input id="b_reason" placeholder="Acara pribadi, libur, dll.">'+
     '<div style="height:14px"></div><button class="btn" id="b_save">Blokir Tanggal Ini</button></div>'+
@@ -1305,19 +1359,35 @@ async function scrBlocks(){
       '<button class="btn small danger" data-del="'+esc(b.block_id)+'" data-name="'+esc(fmtDate(clean(b.date)))+'">Lepas</button></div></div>').join('')
       :'<div class="empty">Tidak ada tanggal terblokir.</div>');
   wireBack('input','hub');
+  /* Error backend ditampilkan jelas & menetap di kotak merah
+     (bukan hanya toast yang cepat hilang), lengkap dengan
+     action/HTTP-nya, dan digeser ke layar supaya pasti terlihat. */
+  const showBlockErr=(prefix,e)=>{
+    const msg=$('#b_msg');
+    msg.className='msg err';
+    msg.textContent=prefix+errDetail(e)+': '+e.message;
+    msg.scrollIntoView({behavior:'smooth',block:'center'});
+  };
   $('#b_save').onclick=async()=>{
     const date=$('#b_date').value;
-    if(!date){ toast('Pilih tanggal dulu ya.'); return; }
-    const btn=$('#b_save'); btn.disabled=true;
+    const msg=$('#b_msg'); msg.className='msg'; msg.textContent='';
+    if(!date){
+      msg.className='msg err'; msg.textContent='Pilih tanggal dulu ya.';
+      $('#b_date').focus(); return;
+    }
+    const btn=$('#b_save'); btn.disabled=true; btn.textContent='Memproses…';
     try{ await apiPost('blocks_create',{date:date,reason:$('#b_reason').value.trim()},true);
       toast('✅ Tanggal diblokir.'); scrBlocks(); }
-    catch(e){ toast('❌ '+e.message); btn.disabled=false; }
+    catch(e){
+      showBlockErr('Gagal memblokir tanggal '+fmtDate(date),e);
+      btn.disabled=false; btn.textContent='Blokir Tanggal Ini';
+    }
   };
   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
     if(!await confirmDelete('blokir tanggal '+(b.dataset.name||''))) return;
     try{ await apiPost('blocks_delete',{block_id:b.dataset.del},true);
       toast('Blokir dilepas.'); scrBlocks(); }
-    catch(e){ toast('❌ '+e.message); }
+    catch(e){ showBlockErr('Gagal melepas blokir tanggal '+(b.dataset.name||''),e); }
   });
 }
 
@@ -1514,10 +1584,10 @@ async function scrPortfolioInput(){
     '<div class="meta" id="pf_status" style="margin-top:6px"></div>'+
     '<label>Judul *</label><select id="pf_title">'+
       titles.map(t=>opt(t,t,t===selTitle)).join('')+opt(PF_ADD_NEW,'Tambah baru…',selTitle===PF_ADD_NEW)+'</select>'+
-    '<input id="pf_title_custom" placeholder="Judul baru *" value="'+esc(titleIsCustom?edTitle:'')+'" style="display:'+(titleIsCustom?'block':'none')+';margin-top:8px">'+
+    '<input id="pf_title_custom" placeholder="Judul baru *" value="'+esc(titleIsCustom?edTitle:'')+'" style="display:'+(titleIsCustom?'block':'none')+';margin-top:6px">'+
     '<label>Kategori</label><select id="pf_cat">'+
       cats.map(c=>opt(c,c,c===selCat)).join('')+opt(PF_ADD_NEW,'Tambah baru…',selCat===PF_ADD_NEW)+'</select>'+
-    '<input id="pf_cat_custom" placeholder="Kategori baru" value="'+esc(catIsCustom?edCat:'')+'" style="display:'+(catIsCustom?'block':'none')+';margin-top:8px">'+
+    '<input id="pf_cat_custom" placeholder="Kategori baru" value="'+esc(catIsCustom?edCat:'')+'" style="display:'+(catIsCustom?'block':'none')+';margin-top:6px">'+
     '<label>Deskripsi</label><textarea id="pf_desc">'+esc(ed?clean(ed.description):'')+'</textarea>'+
     '<label>Status</label><select id="pf_status"><option value="ACTIVE"'+(!ed||clean(ed.status)==='ACTIVE'?' selected':'')+'>Aktif</option>'+
     '<option value="INACTIVE"'+(ed&&clean(ed.status)!=='ACTIVE'?' selected':'')+'>Nonaktif</option></select>'+
