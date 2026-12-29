@@ -307,6 +307,36 @@ svg.chart{width:100%;height:auto;display:block}
 .chart-tip .ct-title{font-weight:800;color:#F3D9B8}
 .chart-tip .ct-row{display:flex;justify-content:space-between;gap:16px}
 .chart-tip .ct-row b{font-weight:800}
+/* ===== Belum Lunas ===== */
+.unpaid-home{display:flex;align-items:center;gap:12px;cursor:pointer;padding:14px 18px;
+  background:linear-gradient(135deg,#FFF9F1,#F8EBE6);border:1px solid rgba(198,161,91,.65);
+  border-left:4px solid var(--rose)}
+.unpaid-home:active{background:#F8EBE6}
+.unpaid-home .uh-t{font-weight:800;color:var(--maroon);font-size:15px;overflow-wrap:anywhere}
+.unpaid-home .uh-d{font-size:12.5px;color:var(--muted);margin-top:1px}
+.unpaid-home .uh-chev{color:var(--rose);font-size:22px;font-weight:700;flex:none}
+.hub button.wide{grid-column:1/-1}
+.unpaid-amounts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}
+.unpaid-amounts .ua{min-width:0;background:#FCF6EC;border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.unpaid-amounts .ua .k{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}
+.unpaid-amounts .ua .v{font-size:14.5px;font-weight:800;color:var(--maroon);overflow-wrap:anywhere;line-height:1.3}
+.unpaid-amounts .ua.sisa{background:#F8EBE6;border-color:#EFD5CC}
+.unpaid-amounts .ua.sisa .v{color:var(--red)}
+#modalBox{max-height:calc(100dvh - 44px);overflow-y:auto}
+.opt-btn{display:block;width:100%;text-align:left;padding:14px 16px;border-radius:14px;cursor:pointer;
+  font-family:inherit;margin-top:10px;border:1px solid var(--gold)}
+.opt-btn .ot{display:block;font-weight:800;font-size:15.5px}
+.opt-btn .od{display:block;font-size:12.5px;margin-top:2px;line-height:1.4}
+.opt-btn.primary{background:var(--maroon);color:#F3E9DC;box-shadow:0 8px 20px rgba(54,6,20,.22)}
+.opt-btn.primary .od{color:#D9B98F}
+.opt-btn.soft{background:#FFF9F4;color:var(--maroon)}
+.opt-btn.soft .od{color:var(--muted)}
+.opt-btn.plain{background:transparent;color:var(--muted);border-color:var(--line);text-align:center}
+.opt-btn.plain .ot{font-size:14.5px}
+.pay-hint{font-size:13px;line-height:1.5;border-radius:12px;padding:10px 12px;margin-top:12px;
+  background:#FCF6EC;border:1px solid var(--line);color:#5C4C3E}
+.pay-hint b{color:var(--maroon)}
+.pay-hint.warn{background:#F9E7E2;border-color:#EBC9C1;color:#8C3120}
 @media (max-width:380px){
   main{padding-left:16px;padding-right:16px}
   header{padding-left:14px;padding-right:14px}
@@ -343,7 +373,7 @@ const state = {
   calYear: null, calMonth: null,
   financeTab: 'in', financeBack: 'hub',
   editingPackage: null, editingPortfolio: null,
-  detailBookingId: null, bookingBack: 'summary', presetDate: '',
+  detailBookingId: null, bookingBack: 'summary', presetDate: '', unpaidBack: 'beranda',
   pendingPhoto: null, photoBusy: false,
   summaryFrom: null, summaryTo: null, summaryPreset: 6, summaryCache: {}, summaryAvail: null
 };
@@ -474,7 +504,8 @@ const ICON={
   masuk:svgIcon('<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h11A2.5 2.5 0 0 1 20 8.5v7a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 15.5z"/><path d="M15.5 12h.01"/>'),
   keluar:svgIcon('<path d="M7 3.5h10V20l-2.5-1.7L12 20l-2.5-1.7L7 20z"/><path d="M9.8 8h4.4M9.8 11.5h4.4"/>'),
   paket:svgIcon('<path d="M4 4h7l9 9-7 7-9-9z"/><circle cx="8.5" cy="8.5" r="1.4"/>'),
-  blokir:svgIcon('<circle cx="12" cy="12" r="8.5"/><path d="m6.2 6.2 11.6 11.6"/>')
+  blokir:svgIcon('<circle cx="12" cy="12" r="8.5"/><path d="m6.2 6.2 11.6 11.6"/>'),
+  unpaid:svgIcon('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>')
 };
 
 /* ---------- navigasi ----------
@@ -513,7 +544,7 @@ function render(){
   if(!state.token && state.view==='login') return scrLogin();
   const views={beranda:scrBeranda,summary:scrSummary,bookings:scrBookings,bookingDetail:scrBookingDetail,
     hub:scrInputHub,bookingForm:scrBookingForm,packageInput:scrPackageInput,
-    portfolioInput:scrPortfolioInput,blocks:scrBlocks,finance:scrFinance,
+    portfolioInput:scrPortfolioInput,blocks:scrBlocks,finance:scrFinance,unpaid:scrUnpaid,
     jadwal:scrJadwal,paket:scrPaket};
   (views[state.view]||scrSummary)();
 }
@@ -975,11 +1006,15 @@ async function scrBeranda(){
   const now=new Date(), year=now.getFullYear(), month=now.getMonth()+1, tk=todayKey();
   const bookingsPromise=apiPost('bookings_list',{},true)
     .then(j=>j.data||[]).catch(()=>[]);
-  let bookings, stats;
+  /* Belum Lunas: gagal ambil tidak boleh menjatuhkan Beranda,
+     kartunya saja yang tidak tampil. */
+  const unpaidPromise=fetchUnpaid().catch(()=>null);
+  let bookings, stats, unpaid;
   try{
     bookings=await bookingsPromise;
     stats=await berandaMonthStats(year, month, bookingsPromise)
       .catch(()=>({client:null, laba:null}));
+    unpaid=await unpaidPromise;
   }catch(e){
     if(stale(seq)||!state.token) return;
     main.innerHTML=errHtml(e.message,'retry');
@@ -1008,6 +1043,12 @@ async function scrBeranda(){
       : '<div class="card hero-booking"><div class="hb-label">Booking Terdekat</div>'+
         '<div class="hb-empty">Belum ada booking ke depan</div>'+
         '<div class="hb-meta">Booking baru akan muncul di sini.</div></div>')+
+    (unpaid && unpaid.count>0
+      ? '<div class="card unpaid-home" id="unpaidHome"><div class="grow">'+
+        '<div class="uh-t">Belum Lunas: '+unpaid.count+' client • sisa '+rp(unpaid.total_remaining)+'</div>'+
+        '<div class="uh-d">Ketuk untuk catat pembayaran / clear</div></div>'+
+        '<span class="uh-chev">›</span></div>'
+      : '')+
     '<div class="statgrid">'+
     '<div class="stat"><div class="v">'+(stats.client==null?'—':stats.client)+'</div>'+
     '<div class="k">Client Bulan Ini</div></div>'+
@@ -1019,6 +1060,8 @@ async function scrBeranda(){
       '<button data-short="'+i[0]+'"><span class="ic">'+i[1]+'</span>'+
       '<span class="lb">'+i[2]+'</span></button>').join('')+'</div>';
   wireBookingCards('beranda');
+  const uh=$('#unpaidHome');
+  if(uh) uh.onclick=()=>{ state.unpaidBack='beranda'; go('beranda','unpaid'); };
   document.querySelectorAll('[data-short]').forEach(b=>{
     b.onclick=()=>{
       const k=b.dataset.short;
@@ -1296,6 +1339,248 @@ async function scrBookingDetail(){
   }
 }
 
+/* ---------- Belum Lunas ----------
+   Backend: unpaid_bookings -> {count,total_remaining,bookings:[...]}
+   booking_payment_action {booking_id,mode,amount,payment_method,reason}
+   UI hanya 3 opsi per booking:
+   1) Catat Pembayaran (mode pay) — nominal default sisa penuh dan
+      bisa diedit; nominal lebih kecil dari sisa = diskon, booking
+      langsung lunas (backend yang menangani).
+   2) Gratiskan / Sudah Clear (mode clear) — alasan opsional.
+   3) Nanti Saja — tutup tanpa perubahan.
+   Semua kirim lewat konfirmasi ringkasan; error server tampil di
+   modal; sukses refresh daftar ini + cache summary dibuang supaya
+   Beranda ikut segar saat dibuka. */
+const PAY_METHODS=['Tunai','Transfer','QRIS','E-wallet','Lainnya'];
+const CLEAR_REASONS=['Sodara','Keluarga','Promo','Lainnya'];
+async function fetchUnpaid(){
+  const d=(await apiPost('unpaid_bookings',{},true)).data||{};
+  const bookings=Array.isArray(d.bookings)?d.bookings:[];
+  return {
+    count:d.count==null?bookings.length:Number(d.count)||0,
+    total_remaining:d.total_remaining==null
+      ? bookings.reduce((s,b)=>s+(Number(b.remaining)||0),0)
+      : Number(d.total_remaining)||0,
+    bookings:bookings
+  };
+}
+function unpaidCardHtml(b,i){
+  const st=clean(b.status).toUpperCase();
+  const paySt=clean(b.payment_status);
+  return '<div class="card listitem" data-unpaid="'+i+'">'+
+    '<div class="flex"><div class="grow"><div class="pkg-name">'+esc(clean(b.client_name)||'-')+'</div>'+
+    '<div class="meta">'+fmtDate(clean(b.event_date))+
+    (clean(b.event_time)?' • '+esc(clean(b.event_time)):'')+
+    ' • '+esc(clean(b.package_name)||'-')+
+    (paySt?' • '+esc(paySt):'')+'</div>'+
+    (clean(b.notes)?'<div class="meta" style="margin-top:2px">'+esc(clean(b.notes))+'</div>':'')+
+    '</div><span class="badge '+st.toLowerCase()+'">'+esc(st||'-')+'</span></div>'+
+    '<div class="unpaid-amounts">'+
+    '<div class="ua"><div class="k">Harga</div><div class="v">'+rp(b.price)+'</div></div>'+
+    '<div class="ua"><div class="k">Terbayar</div><div class="v">'+rp(b.total_paid)+'</div></div>'+
+    '<div class="ua sisa"><div class="k">Sisa</div><div class="v">'+rp(b.remaining)+'</div></div>'+
+    '</div></div>';
+}
+async function scrUnpaid(){
+  const seq=beginScreen();
+  const fromInput=state.unpaidBack==='input';
+  const backLabel=fromInput?'Input':'Beranda';
+  const backTab=fromInput?'input':'beranda', backView=fromInput?'hub':'beranda';
+  main.innerHTML=backHead('Belum Lunas',backLabel)+loadingHtml(); wireBack(backTab,backView);
+  let data;
+  try{ data=await fetchUnpaid(); }
+  catch(e){
+    if(stale(seq)||!state.token) return;
+    main.innerHTML=backHead('Belum Lunas',backLabel)+errHtml(e.message+errDetail(e),'retry');
+    wireBack(backTab,backView);
+    const r=$('#retry'); if(r) r.onclick=scrUnpaid;
+    return;
+  }
+  if(stale(seq)) return;
+  const list=data.bookings;
+  main.innerHTML=backHead('Belum Lunas',backLabel)+
+    (list.length
+      ? '<div class="meta" style="margin:-6px 0 12px">'+data.count+' client • total sisa <b style="color:var(--red)">'+
+        rp(data.total_remaining)+'</b> — ketuk client untuk catat pembayaran / clear.</div>'+
+        list.map(unpaidCardHtml).join('')
+      : '<div class="card"><div class="empty">🎉 Semua booking sudah lunas.<br>Tidak ada sisa pembayaran.</div></div>');
+  wireBack(backTab,backView);
+  document.querySelectorAll('[data-unpaid]').forEach(el=>{
+    el.onclick=()=>openUnpaidOptions(list[Number(el.dataset.unpaid)]);
+  });
+}
+function closeModal(){
+  const wrap=$('#modalWrap'), box=$('#modalBox');
+  wrap.classList.remove('show'); box.innerHTML=''; wrap.onclick=null;
+}
+function unpaidSummaryHtml(b){
+  const row=(k,v)=>'<div class="kv"><span class="k">'+k+'</span><span class="v">'+esc(v)+'</span></div>';
+  return '<div style="margin-bottom:6px">'+
+    row('Client',clean(b.client_name)||'-')+
+    row('Tanggal',fmtDate(clean(b.event_date))+(clean(b.event_time)?' • '+clean(b.event_time):''))+
+    row('Paket',clean(b.package_name)||'-')+
+    row('Harga',rp(b.price))+row('Terbayar',rp(b.total_paid))+
+    '<div class="kv"><span class="k">Sisa</span><span class="v" style="color:var(--red)">'+rp(b.remaining)+'</span></div>'+
+    '</div>';
+}
+function openUnpaidOptions(b){
+  const wrap=$('#modalWrap'), box=$('#modalBox');
+  box.innerHTML='<div class="mt">'+esc(clean(b.client_name)||'Belum Lunas')+'</div>'+
+    unpaidSummaryHtml(b)+
+    '<button type="button" class="opt-btn primary" data-up-opt="pay">'+
+    '<span class="ot">Catat Pembayaran</span>'+
+    '<span class="od">Nominal default sisa penuh, bisa diedit. Lebih kecil dari sisa = diskon, langsung lunas.</span></button>'+
+    '<button type="button" class="opt-btn soft" data-up-opt="clear">'+
+    '<span class="ot">Gratiskan / Sudah Clear</span>'+
+    '<span class="od">Tandai lunas tanpa pembayaran, alasan opsional.</span></button>'+
+    '<button type="button" class="opt-btn plain" data-up-opt="later">'+
+    '<span class="ot">Nanti Saja</span></button>';
+  wrap.classList.add('show');
+  wrap.onclick=e=>{ if(e.target===wrap) closeModal(); };
+  box.querySelectorAll('[data-up-opt]').forEach(btn=>{
+    btn.onclick=()=>{
+      const k=btn.dataset.upOpt;
+      if(k==='pay') showUnpaidPayForm(b,null);
+      else if(k==='clear') showUnpaidClearForm(b,'');
+      else closeModal();
+    };
+  });
+}
+function parseRpInput(v){ return Number(String(v||'').replace(/[^\d]/g,''))||0; }
+function formatRpInput(v){ const n=parseRpInput(v); return n?n.toLocaleString('id-ID'):''; }
+function showUnpaidPayForm(b,draft){
+  const remaining=Number(b.remaining)||0;
+  draft=draft||{amount:remaining,method:PAY_METHODS[0],notes:''};
+  const box=$('#modalBox');
+  box.innerHTML='<div class="mt">Catat Pembayaran</div>'+
+    '<div class="mm" style="margin-bottom:4px">'+esc(clean(b.client_name)||'-')+
+    ' • sisa <b style="color:var(--red)">'+rp(remaining)+'</b></div>'+
+    '<div class="msg" id="upErr"></div>'+
+    '<label>Nominal Dibayar (Rp) *</label>'+
+    '<input id="upAmount" type="text" inputmode="numeric" autocomplete="off" value="'+
+      esc(draft.amount?Number(draft.amount).toLocaleString('id-ID'):'')+'" placeholder="0">'+
+    '<div class="pay-hint" id="upHint"></div>'+
+    '<label>Metode</label><select id="upMethod">'+
+      PAY_METHODS.map(m=>'<option'+(m===draft.method?' selected':'')+'>'+m+'</option>').join('')+'</select>'+
+    '<label>Catatan (opsional)</label><input id="upNotes" value="'+esc(draft.notes||'')+'" placeholder="Mis. pelunasan di lokasi">'+
+    '<div class="rowbtns" style="margin-top:16px">'+
+    '<button type="button" class="btn ghost" id="upBack">Kembali</button>'+
+    '<button type="button" class="btn" id="upNext">Lanjut</button></div>';
+  const amountEl=$('#upAmount'), hint=$('#upHint'), err=$('#upErr');
+  const updateHint=()=>{
+    const amount=parseRpInput(amountEl.value);
+    if(!amount){
+      hint.className='pay-hint';
+      hint.innerHTML='Isi nominal yang dibayar client. Default-nya sisa penuh <b>'+rp(remaining)+'</b>.';
+    }else if(amount<remaining){
+      hint.className='pay-hint';
+      hint.innerHTML='Nominal lebih kecil dari sisa: selisih <b>'+rp(remaining-amount)+
+        '</b> dianggap <b>diskon</b> dan booking jadi <b>lunas</b>.';
+    }else if(amount===remaining){
+      hint.className='pay-hint';
+      hint.innerHTML='Nominal sama dengan sisa penuh — booking jadi <b>lunas</b>.';
+    }else{
+      hint.className='pay-hint warn';
+      hint.innerHTML='Nominal melebihi sisa <b>'+rp(remaining)+'</b>. Kurangi dulu ya.';
+    }
+  };
+  amountEl.addEventListener('input',()=>{
+    amountEl.value=formatRpInput(amountEl.value); updateHint();
+  });
+  updateHint();
+  $('#upBack').onclick=()=>openUnpaidOptions(b);
+  $('#upNext').onclick=()=>{
+    const amount=parseRpInput(amountEl.value);
+    if(!amount||amount>remaining){
+      err.className='msg err';
+      err.textContent=!amount?'Nominal wajib diisi dan harus lebih dari Rp0.'
+        :'Nominal tidak boleh melebihi sisa '+rp(remaining)+'.';
+      return;
+    }
+    const next={amount:amount,method:$('#upMethod').value,notes:$('#upNotes').value.trim()};
+    const discount=remaining-amount;
+    showUnpaidConfirm(b,
+      {booking_id:b.booking_id,mode:'pay',amount:amount,
+       payment_method:next.method,reason:next.notes},
+      [['Client',clean(b.client_name)||'-'],
+       ['Tanggal',fmtDate(clean(b.event_date))+(clean(b.event_time)?' • '+clean(b.event_time):'')],
+       ['Paket',clean(b.package_name)||'-'],
+       ['Sisa sebelum',rp(remaining)],
+       ['Nominal dibayar',rp(amount)],
+       ['Metode',next.method],
+       ['Catatan',next.notes||'-'],
+       ['Hasil',discount>0?'Lunas (diskon '+rp(discount)+')':'Lunas']],
+      ()=>showUnpaidPayForm(b,next),
+      '✅ Pembayaran tercatat, booking lunas.');
+  };
+}
+function showUnpaidClearForm(b,reason){
+  const box=$('#modalBox');
+  box.innerHTML='<div class="mt">Gratiskan / Sudah Clear</div>'+
+    '<div class="mm" style="margin-bottom:4px">'+esc(clean(b.client_name)||'-')+
+    ' • sisa <b style="color:var(--red)">'+rp(b.remaining)+'</b> akan ditandai clear / lunas tanpa pembayaran.</div>'+
+    '<label>Alasan (opsional)</label>'+
+    '<div class="chips" id="upReasons" style="margin-top:0">'+
+      CLEAR_REASONS.map(r=>'<button type="button" data-reason="'+r+'"'+
+        (r===reason?' class="active"':'')+'>'+r+'</button>').join('')+'</div>'+
+    '<input id="upReason" style="margin-top:10px" value="'+esc(reason||'')+'" placeholder="Tulis alasan (boleh kosong)">'+
+    '<div class="rowbtns" style="margin-top:16px">'+
+    '<button type="button" class="btn ghost" id="upBack">Kembali</button>'+
+    '<button type="button" class="btn" id="upNext">Lanjut</button></div>';
+  const input=$('#upReason');
+  box.querySelectorAll('[data-reason]').forEach(chip=>{
+    chip.onclick=()=>{
+      box.querySelectorAll('[data-reason]').forEach(c=>c.classList.toggle('active',c===chip));
+      if(chip.dataset.reason==='Lainnya'){ input.value=''; input.focus(); }
+      else input.value=chip.dataset.reason;
+    };
+  });
+  $('#upBack').onclick=()=>openUnpaidOptions(b);
+  $('#upNext').onclick=()=>{
+    const r=input.value.trim();
+    showUnpaidConfirm(b,
+      {booking_id:b.booking_id,mode:'clear',reason:r},
+      [['Client',clean(b.client_name)||'-'],
+       ['Tanggal',fmtDate(clean(b.event_date))+(clean(b.event_time)?' • '+clean(b.event_time):'')],
+       ['Paket',clean(b.package_name)||'-'],
+       ['Sisa yang di-clear',rp(b.remaining)],
+       ['Alasan',r||'-'],
+       ['Hasil','Gratis / Sudah Clear (lunas, tanpa pembayaran)']],
+      ()=>showUnpaidClearForm(b,r),
+      '✅ Booking ditandai clear / lunas.');
+  };
+}
+/* Konfirmasi ringkasan sebelum kirim — semua aksi Belum Lunas lewat sini. */
+function showUnpaidConfirm(b,payload,lines,backFn,successMsg){
+  const box=$('#modalBox');
+  box.innerHTML='<div class="mt">Konfirmasi</div>'+
+    '<div class="mm" style="margin-bottom:6px">Periksa dulu ringkasannya, baru kirim:</div>'+
+    '<div class="msg" id="upErr"></div>'+
+    lines.map(l=>'<div class="kv"><span class="k">'+esc(l[0])+'</span>'+
+      '<span class="v">'+esc(l[1])+'</span></div>').join('')+
+    '<div class="rowbtns" style="margin-top:16px">'+
+    '<button type="button" class="btn ghost" id="upBack">Kembali</button>'+
+    '<button type="button" class="btn" id="upSend">Ya, Simpan</button></div>';
+  $('#upBack').onclick=backFn;
+  $('#upSend').onclick=async()=>{
+    const btn=$('#upSend'), err=$('#upErr');
+    btn.disabled=true; btn.textContent='Memproses…';
+    err.className='msg'; err.textContent='';
+    try{
+      await apiPost('booking_payment_action',payload,true);
+      closeModal();
+      state.summaryCache={}; /* Beranda (laba) ikut segar */
+      toast(successMsg);
+      scrUnpaid(); /* refresh daftar Belum Lunas */
+    }catch(e){
+      if(!state.token){ closeModal(); return; } /* sesi berakhir */
+      err.className='msg err';
+      err.textContent='❌ '+e.message+errDetail(e);
+      btn.disabled=false; btn.textContent='Ya, Simpan';
+    }
+  };
+}
+
 /* ---------- Input hub ---------- */
 function scrInputHub(){
   beginScreen();
@@ -1305,11 +1590,12 @@ function scrInputHub(){
     ['portfolio',ICON.portfolio,'Portfolio','Upload foto hasil makeup'],
     ['blokir',ICON.blokir,'Blokir Tanggal','Tutup tanggal libur'],
     ['masuk',ICON.masuk,'Pemasukan','Catat uang masuk'],
-    ['keluar',ICON.keluar,'Pengeluaran','Catat uang keluar']
+    ['keluar',ICON.keluar,'Pengeluaran','Catat uang keluar'],
+    ['unpaid',ICON.unpaid,'Belum Lunas','Catat pembayaran / clear sisa client']
   ];
   main.innerHTML='<h2>Input</h2><div class="meta" style="margin-bottom:12px">Pilih yang mau diinput:</div>'+
     '<div class="hub">'+items.map(i=>
-      '<button data-hub="'+i[0]+'"><span class="ic">'+i[1]+'</span><span class="lb">'+i[2]+'</span>'+
+      '<button data-hub="'+i[0]+'"'+(i[0]==='unpaid'?' class="wide"':'')+'><span class="ic">'+i[1]+'</span><span class="lb">'+i[2]+'</span>'+
       '<span class="ds">'+i[3]+'</span></button>').join('')+'</div>';
   document.querySelectorAll('[data-hub]').forEach(b=>{
     b.onclick=()=>{
@@ -1319,6 +1605,7 @@ function scrInputHub(){
       else if(k==='paket') go('input','packageInput');
       else if(k==='portfolio') go('input','portfolioInput');
       else if(k==='blokir') go('input','blocks');
+      else if(k==='unpaid'){ state.unpaidBack='input'; go('input','unpaid'); }
       else { state.financeTab=(k==='masuk'?'in':'out'); state.financeBack='hub'; go('input','finance'); }
     };
   });
@@ -2073,22 +2360,22 @@ async function scrFinance(){
   if(isIn) list=list.filter(t=>clean(t.transaction_type).toUpperCase()!=='EXPENSE');
   list=list.slice().sort((a,b)=>clean(b.transaction_date).localeCompare(clean(a.transaction_date)));
   const total=list.reduce((sum,t)=>sum+(Number(t.amount)||0),0);
-  /* Pilih kategori -> deskripsi terisi template otomatis (bisa
-     diedit). Chip template untuk variasi dalam satu kategori. */
-  const templates=isIn ? {
-    'Booking Makeup':['Pembayaran booking makeup'],
-    'DP Booking':['DP booking makeup'],
-    'Pelunasan':['Pelunasan booking makeup'],
-    'Lainnya':[]
+  /* Deskripsi tetap kosong: ganti kategori hanya mengubah placeholder
+     mengikuti kategori, tidak mengisi/menimpa teks deskripsi. */
+  const descPlaceholders=isIn ? {
+    'Booking Makeup':'Mis. pembayaran booking makeup wisuda',
+    'DP Booking':'Mis. DP booking makeup akad',
+    'Pelunasan':'Mis. pelunasan booking makeup resepsi',
+    'Lainnya':'Mis. pemasukan lain di luar booking'
   } : {
-    'Marketing':['Iklan Instagram','Iklan Facebook','Endorse','Cetak brosur'],
-    'Transportasi':['Bensin','Parkir','Tol','Ojek online'],
-    'Produk/Kosmetik':['Foundation','Bedak','Bulu mata'],
-    'Konsumsi':['Makan tim','Kopi'],
-    'Sewa/Alat':['Sewa studio','Ring light'],
-    'Lainnya':[]
+    'Marketing':'Mis. iklan Instagram/Facebook',
+    'Transportasi':'Mis. bensin ke lokasi client',
+    'Produk/Kosmetik':'Mis. beli foundation atau bulu mata',
+    'Konsumsi':'Mis. makan tim saat job makeup',
+    'Sewa/Alat':'Mis. sewa studio atau ring light',
+    'Lainnya':'Mis. keperluan operasional lainnya'
   };
-  const cats=Object.keys(templates), firstCat=cats[0];
+  const cats=Object.keys(descPlaceholders), firstCat=cats[0];
   /* Tanpa picker pemasukan/pengeluaran di dalam: jenis terkunci
      mengikuti pilihan masuk (hub Input / shortcut Beranda). */
   main.innerHTML=backHead(title,backLabel)+
@@ -2100,9 +2387,7 @@ async function scrFinance(){
         '<label>Tanggal *</label><input id="fn_date" type="date" value="'+todayKey()+'">'+
         '<label>Kategori</label><select id="fn_cat">'+
           cats.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('')+'</select>'+
-        '<div class="chips" id="fn_templates">'+
-          templates[firstCat].map((t,i)=>'<button type="button" data-tpl="'+esc(t)+'" class="'+(i===0?'active':'')+'">'+esc(t)+'</button>').join('')+'</div>'+
-        '<label>Deskripsi *</label><input id="fn_desc" placeholder="Keterangan" value="'+esc(templates[firstCat][0]||'')+'">'+
+        '<label>Deskripsi *</label><input id="fn_desc" placeholder="'+esc(descPlaceholders[firstCat]||'Keterangan')+'">'+
         '<label>Nominal (Rp) *</label><input id="fn_amount" type="number" inputmode="numeric" placeholder="0">'+
         '<label>Metode</label><select id="fn_method"><option>TRANSFER</option><option>CASH</option><option>QRIS</option><option>LAINNYA</option></select>'+
         '<label>Catatan</label><input id="fn_notes">'+
@@ -2127,23 +2412,13 @@ async function scrFinance(){
   if(gi) gi.onclick=()=>{ state.financeBack='hub'; go('input','finance'); };
   const catSel=$('#fn_cat');
   if(catSel){
-    const renderChips=cat=>{
-      const box=$('#fn_templates');
-      box.innerHTML=templates[cat].map((t,i)=>
-        '<button type="button" data-tpl="'+esc(t)+'" class="'+(i===0?'active':'')+'">'+esc(t)+'</button>').join('');
-      box.querySelectorAll('[data-tpl]').forEach(chip=>{
-        chip.onclick=()=>{
-          $('#fn_desc').value=chip.dataset.tpl;
-          box.querySelectorAll('[data-tpl]').forEach(c=>c.classList.toggle('active',c===chip));
-        };
-      });
+    const descInput=$('#fn_desc');
+    const syncDescPlaceholder=()=>{
+      /* Hanya placeholder yang berubah; deskripsi tidak diisi/ditimpa. */
+      descInput.placeholder=descPlaceholders[catSel.value]||'Keterangan';
     };
-    renderChips(catSel.value);
-    catSel.addEventListener('change',()=>{
-      renderChips(catSel.value);
-      $('#fn_desc').value=templates[catSel.value][0]||'';
-      if(!templates[catSel.value].length) $('#fn_desc').focus();
-    });
+    syncDescPlaceholder();
+    catSel.addEventListener('change',syncDescPlaceholder);
   }
   const save=$('#fn_save');
   if(save) save.onclick=async()=>{
