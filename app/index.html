@@ -232,7 +232,7 @@ const $ = (s, el) => (el || document).querySelector(s);
 const main = $('#main');
 
 const state = {
-  tab: 'beranda', view: 'beranda', seq: 0, lastPortfolio: null,
+  tab: 'input', view: 'bookingForm', bookingRoot: true, seq: 0, lastPortfolio: null,
   token: localStorage.getItem('mk_token') || '',
   user: JSON.parse(localStorage.getItem('mk_user') || 'null'),
   calYear: null, calMonth: null,
@@ -328,7 +328,7 @@ async function apiPost(action,data,withToken){
 function sessionExpired(){
   state.token=''; state.user=null;
   localStorage.removeItem('mk_token'); localStorage.removeItem('mk_user');
-  toast('Sesi login berakhir, silakan login lagi.');
+  toast('Sesi login berakhir.'); state.tab='input'; state.view='bookingForm'; state.bookingRoot=true;
   render();
 }
 
@@ -378,7 +378,10 @@ function renderNav(){
 }
 function render(){
   renderNav();
-  if(!state.token) return scrLogin();
+  if(!state.token && state.view!=='login' && state.view!=='bookingForm'){
+    state.tab='input'; state.view='bookingForm'; state.bookingRoot=true;
+  }
+  if(!state.token && state.view==='login') return scrLogin();
   const views={beranda:scrBeranda,summary:scrSummary,bookings:scrBookings,bookingDetail:scrBookingDetail,
     hub:scrInputHub,bookingForm:scrBookingForm,packageInput:scrPackageInput,
     portfolioInput:scrPortfolioInput,blocks:scrBlocks,finance:scrFinance,
@@ -401,6 +404,7 @@ async function doLogout(){
   state.token=''; state.user=null;
   localStorage.removeItem('mk_token'); localStorage.removeItem('mk_user');
   toast('Sudah logout.');
+  state.tab='input'; state.view='bookingForm'; state.bookingRoot=true;
   render();
 }
 
@@ -416,8 +420,10 @@ function scrLogin(){
     '<div class="card"><div class="msg" id="loginMsg"></div>'+
     '<label>Username</label><input id="l_user" autocomplete="username" autocapitalize="none" placeholder="Username admin">'+
     '<label>Password</label><input id="l_pass" type="password" autocomplete="current-password" placeholder="Password">'+
-    '<div style="height:16px"></div><button class="btn" id="l_btn">Login</button></div></div>';
+    '<div style="height:16px"></div><button class="btn" id="l_btn">Login</button></div>'+
+    '<button class="backbtn" id="l_back" style="margin-top:14px">‹ Input Client</button></div>';
   $('#l_btn').onclick=doLogin;
+  $('#l_back').onclick=()=>{ state.tab='input'; state.view='bookingForm'; state.bookingRoot=true; render(); };
   $('#l_pass').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
 }
 async function doLogin(){
@@ -538,7 +544,7 @@ async function scrBeranda(){
     ? 'Ada '+todayBookings.length+' booking hari ini'
     : (blockedToday||cal.indexOf(tk)>=0 ? 'Hari ini libur / terblokir' : 'Hari ini kosong, siap menerima booking');
   const shortcuts=[
-    ['booking',ICON.booking,'Booking'],['portfolio',ICON.portfolio,'Portfolio'],
+    ['booking',ICON.booking,'Input Client'],['portfolio',ICON.portfolio,'Portfolio'],
     ['masuk',ICON.masuk,'Pemasukan'],['keluar',ICON.keluar,'Pengeluaran'],
     ['paket',ICON.paket,'Paket'],['blokir',ICON.blokir,'Blokir Tanggal']
   ];
@@ -573,7 +579,7 @@ async function scrBeranda(){
     b.onclick=()=>{
       const k=b.dataset.short;
       state.editingPackage=null; state.editingPortfolio=null; state.pendingPhoto=null;
-      if(k==='booking') go('input','bookingForm');
+      if(k==='booking'){ state.bookingRoot=false; go('input','bookingForm'); }
       else if(k==='paket') go('input','packageInput');
       else if(k==='portfolio') go('input','portfolioInput');
       else if(k==='blokir') go('input','blocks');
@@ -711,7 +717,7 @@ async function scrBookingDetail(){
 function scrInputHub(){
   beginScreen();
   const items=[
-    ['booking',ICON.booking,'Booking','Input booking baru'],
+    ['booking',ICON.booking,'Input Client','Input client & booking baru'],
     ['paket',ICON.paket,'Paket','Tambah / edit paket'],
     ['portfolio',ICON.portfolio,'Portfolio','Upload foto hasil makeup'],
     ['blokir',ICON.blokir,'Blokir Tanggal','Tutup tanggal libur'],
@@ -726,7 +732,7 @@ function scrInputHub(){
     b.onclick=()=>{
       const k=b.dataset.hub;
       state.editingPackage=null; state.editingPortfolio=null; state.pendingPhoto=null;
-      if(k==='booking') go('input','bookingForm');
+      if(k==='booking'){ state.bookingRoot=false; go('input','bookingForm'); }
       else if(k==='paket') go('input','packageInput');
       else if(k==='portfolio') go('input','portfolioInput');
       else if(k==='blokir') go('input','blocks');
@@ -736,14 +742,29 @@ function scrInputHub(){
 }
 
 /* ---------- Input: Booking ---------- */
+function bookingHead(){
+  if(state.bookingRoot){
+    return '<div style="display:flex;justify-content:space-between;align-items:center">'+
+      '<h2 style="margin:0">Input Client</h2>'+
+      (state.token?'':'<button class="backbtn" id="loginAdminBtn">Login Admin</button>')+'</div>'+
+      '<div class="meta" style="margin:6px 0 14px">Isi data client dan booking di bawah ini.</div>';
+  }
+  return backHead('Input Client','Input');
+}
+function wireBookingHead(){
+  if(state.bookingRoot){
+    const b=$('#loginAdminBtn');
+    if(b) b.onclick=()=>{ state.view='login'; render(); };
+  } else wireBack('input','hub');
+}
 async function scrBookingForm(){
   const seq=beginScreen();
-  main.innerHTML=backHead('Input Booking','Input')+loadingHtml(); wireBack('input','hub');
+  main.innerHTML=bookingHead()+loadingHtml(); wireBookingHead();
   let pkgs=[];
   try{ pkgs=(await apiGet('api=packages')).packages||[]; }catch(e){}
   if(stale(seq)) return;
   const chosen=sessionStorage.getItem('mk_pkg')||'';
-  main.innerHTML=backHead('Input Booking','Input')+
+  main.innerHTML=bookingHead()+
     '<div class="msg" id="formMsg"></div><div class="card">'+
     '<label>Nama *</label><input id="f_name" autocomplete="name" placeholder="Nama klien">'+
     '<label>Nomor WhatsApp *</label><input id="f_phone" type="tel" autocomplete="tel" placeholder="08xxxxxxxxxx">'+
@@ -757,7 +778,7 @@ async function scrBookingForm(){
     '<label>Keperluan</label><input id="f_purpose" placeholder="Akad, resepsi, wisuda, dll.">'+
     '<label>Catatan</label><textarea id="f_notes" placeholder="Catatan tambahan (opsional)"></textarea>'+
     '<div style="height:16px"></div><button class="btn" id="f_submit">Kirim Booking</button></div>';
-  wireBack('input','hub');
+  wireBookingHead();
   $('#f_submit').onclick=submitBooking;
 }
 async function submitBooking(){
@@ -775,7 +796,7 @@ async function submitBooking(){
     const json=await apiPost('booking',data,false);
     sessionStorage.removeItem('mk_pkg');
     toast('✅ Booking berhasil dikirim!'+(json.request_id?'\nNomor request: '+json.request_id:''));
-    go('summary','bookings');
+    scrBookingForm(); window.scrollTo(0,0);
   }catch(e){
     msg.className='msg err'; msg.textContent=e.message; window.scrollTo(0,0);
     btn.disabled=false; btn.textContent='Kirim Booking';
@@ -856,7 +877,7 @@ async function scrPaket(){
   wireBack('summary','summary');
   $('#addPkg').onclick=()=>{ state.editingPackage=null; go('input','packageInput'); };
   document.querySelectorAll('[data-book]').forEach(b=>b.onclick=()=>{
-    sessionStorage.setItem('mk_pkg',b.dataset.book); go('input','bookingForm');
+    sessionStorage.setItem('mk_pkg',b.dataset.book); state.bookingRoot=false; go('input','bookingForm');
   });
   document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{
     state.editingPackage=list[Number(b.dataset.edit)]; go('input','packageInput');
