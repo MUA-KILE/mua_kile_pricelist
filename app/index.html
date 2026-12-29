@@ -265,8 +265,15 @@ img,svg{max-width:100%}
 .hero-booking .hb-meta{font-size:13.5px;color:#E8CFC0;overflow-wrap:break-word}
 .hero-booking .badge{background:rgba(243,217,184,.16);color:#F3D9B8;border:1px solid rgba(198,161,91,.5)}
 .hero-booking .hb-empty{font-family:Georgia,'Times New Roman',serif;font-size:19px;color:#FFF7EA;margin:7px 0 3px}
-.chart-controls{display:flex;gap:10px;align-items:center;margin-bottom:14px}
-.chart-controls select{width:auto;flex:0 1 140px;min-width:0;padding:10px 12px;font-weight:700;color:var(--maroon)}
+.chart-controls{margin-bottom:14px}
+.range-row{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:end;margin-bottom:10px}
+.range-field{min-width:0}
+.range-field label{margin:0 0 5px;font-size:11px;text-transform:uppercase;letter-spacing:1.2px}
+.range-field input[type=month]{padding:11px 10px;font-weight:700;color:var(--maroon);min-width:0}
+.range-sep{color:var(--muted);font-weight:700;padding-bottom:12px}
+.range-selects{display:grid;grid-template-columns:1.35fr 1fr;gap:6px}
+.range-selects select{padding:11px 8px;font-weight:700;color:var(--maroon);min-width:0}
+.msg[hidden]{display:none!important}
 .seg{display:flex;flex:1;min-width:0;background:#fff;border:1px solid var(--line);border-radius:14px;padding:3px;gap:3px}
 .seg button{flex:1;min-width:0;border:0;background:transparent;padding:9px 4px;border-radius:11px;
   font-family:inherit;font-weight:700;font-size:13.5px;color:var(--muted);cursor:pointer;white-space:nowrap}
@@ -290,10 +297,16 @@ img,svg{max-width:100%}
 .legend-line .sw{width:18px;height:3px;border-radius:99px;display:inline-block;flex:none}
 svg.chart{width:100%;height:auto;display:block}
 .chart-hit{cursor:pointer}
-.chart-detail{margin:4px 4px 10px;background:#FCF6EC;border:1px solid var(--line);
-  border-radius:14px;padding:12px 14px;font-size:13.5px;line-height:1.55;color:var(--maroon)}
-.chart-detail .cd-title{font-weight:800;margin-bottom:2px}
-.chart-detail .cd-hint{font-size:11.5px;color:var(--muted);margin-top:4px}
+.chart-wrap{position:relative}
+.chart-tip{position:absolute;z-index:6;pointer-events:none;max-width:calc(100% - 8px);
+  background:rgba(54,6,20,.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  border:1px solid rgba(198,161,91,.65);border-radius:12px;padding:8px 11px;
+  color:#FFF7EA;font-size:12.5px;line-height:1.5;white-space:nowrap;
+  box-shadow:0 10px 24px rgba(54,6,20,.28);transform:translate(-50%,calc(-100% - 10px))}
+.chart-tip.below{transform:translate(-50%,10px)}
+.chart-tip .ct-title{font-weight:800;color:#F3D9B8}
+.chart-tip .ct-row{display:flex;justify-content:space-between;gap:16px}
+.chart-tip .ct-row b{font-weight:800}
 @media (max-width:380px){
   main{padding-left:16px;padding-right:16px}
   header{padding-left:14px;padding-right:14px}
@@ -332,7 +345,7 @@ const state = {
   editingPackage: null, editingPortfolio: null,
   detailBookingId: null, bookingBack: 'summary', presetDate: '',
   pendingPhoto: null, photoBusy: false,
-  summaryYear: null, summaryRange: 6, summaryCache: {}, summaryYears: null
+  summaryFrom: null, summaryTo: null, summaryPreset: 6, summaryCache: {}, summaryAvail: null
 };
 
 /* ---------- util ---------- */
@@ -655,46 +668,124 @@ function compactRp(v){
   else out=String(Math.round(a));
   return (v<0?'-':'')+out;
 }
-/* Normalisasi respons summary_charts jadi selalu 12 bulan (zero-safe). */
-function normalizeChartData(data, year){
-  data=data||{};
-  const byMonth={};
-  (Array.isArray(data.months)?data.months:[]).forEach(m=>{
-    const mo=Math.round(num(m&&m.month));
-    if(mo>=1&&mo<=12) byMonth[mo]=m;
-  });
-  const months=[];
-  for(let mo=1;mo<=12;mo++){
-    const m=byMonth[mo]||{};
-    months.push({year:year, month:mo, label:clean(m.label)||MONTHS_SHORT[mo-1],
-      pemasukan:num(m.pemasukan), pengeluaran:num(m.pengeluaran),
-      client:num(m.client), booking:num(m.booking)});
+/* Rentang bulan 'YYYY-MM' (boleh lintas tahun, maks 36 bulan). */
+function ymKey(year, month){ return year+'-'+String(month).padStart(2,'0'); }
+function parseYm(s){
+  const m=String(s||'').match(/^(\d{4})-(\d{2})$/);
+  if(!m) return null;
+  const year=Number(m[1]), month=Number(m[2]);
+  if(month<1||month>12) return null;
+  return {year:year, month:month, index:year*12+month-1, key:ymKey(year,month)};
+}
+function ymFromIndex(index){
+  const year=Math.floor(index/12);
+  return ymKey(year, index-year*12+1);
+}
+function addMonthsYm(ym, delta){
+  const p=parseYm(ym);
+  return p ? ymFromIndex(p.index+delta) : '';
+}
+function validateRange(from, to){
+  const a=parseYm(from), b=parseYm(to);
+  if(!a||!b) return {ok:false, count:0, error:'Pilih bulan mulai dan bulan akhir dulu ya.'};
+  const count=b.index-a.index+1;
+  if(count<1) return {ok:false, count:count, error:'Bulan mulai tidak boleh setelah bulan akhir.'};
+  if(count>36) return {ok:false, count:count, error:'Rentang maksimal 36 bulan.'};
+  return {ok:true, count:count, error:''};
+}
+function rangeSkeleton(from, to){
+  const a=parseYm(from), b=parseYm(to), out=[];
+  if(!a||!b) return out;
+  for(let idx=a.index; idx<=b.index; idx++){
+    const key=ymFromIndex(idx), p=parseYm(key);
+    out.push({key:key, year:p.year, month:p.month, label:MONTHS_SHORT[p.month-1],
+      pemasukan:0, pengeluaran:0, client:0, booking:0});
   }
+  return out;
+}
+/* Normalisasi respons summary_charts {from,to,months:[...]} ke rentang
+   penuh (bulan kosong diisi 0, urutan selalu kronologis). */
+function normalizeRangeData(data, from, to){
+  data=data||{};
+  const months=rangeSkeleton(from, to), byKey={};
+  months.forEach(e=>{ byKey[e.key]=e; });
+  (Array.isArray(data.months)?data.months:[]).forEach(m=>{
+    if(!m) return;
+    const key=clean(m.key)||(m.year&&m.month ? ymKey(Math.round(num(m.year)), Math.round(num(m.month))) : '');
+    const e=byKey[key];
+    if(!e) return;
+    e.label=clean(m.label)||e.label;
+    e.pemasukan=num(m.pemasukan); e.pengeluaran=num(m.pengeluaran);
+    e.client=num(m.client); e.booking=num(m.booking);
+  });
   const years=(Array.isArray(data.available_years)?data.available_years:[])
     .map(y=>Math.round(num(y))).filter(y=>y>0);
-  return {year:year, months:months, available_years:years};
+  const am=data.available_months||{};
+  return {from:from, to:to, months:months, available_years:years,
+    available_months:{min:parseYm(am.min)?am.min:null, max:parseYm(am.max)?am.max:null}};
 }
-/* Jendela tampil: 12 = Jan–Des tahun terpilih; 6 = 6 bulan terakhir
-   s.d. bulan referensi (boleh menyeberang ke tahun sebelumnya). */
-function chartWindow(data, prevData, range, refMonth){
-  const entries=[];
-  if(range===12){
-    data.months.forEach(m=>entries.push(m));
-  }else{
-    for(let k=5;k>=0;k--){
-      const mo=refMonth-k;
-      if(mo>=1) entries.push(data.months[mo-1]);
-      else if(prevData) entries.push(prevData.months[mo+11]);
-      else entries.push({year:data.year-1, month:mo+12, label:MONTHS_SHORT[mo+11],
-        pemasukan:0, pengeluaran:0, client:0, booking:0});
+/* Backend baru membalas from/to persis seperti diminta; backend lama
+   (kontrak {year}) tidak, sehingga terdeteksi untuk fallback lokal. */
+function isRangeResponse(data, from, to){
+  return !!(data && clean(data.from)===from && clean(data.to)===to && Array.isArray(data.months));
+}
+/* Fallback backend lama: hitung rentang dari data list mentah. */
+function computeRangeLocal(from, to, transactions, expenses, bookings){
+  const data=normalizeRangeData({months:[]}, from, to), byKey={};
+  data.months.forEach(e=>{ byKey[e.key]=e; });
+  (transactions||[]).forEach(t=>{
+    if(clean(t&&t.transaction_type).toUpperCase()==='EXPENSE') return;
+    const e=byKey[clean(t&&t.transaction_date).slice(0,7)];
+    if(e) e.pemasukan+=num(t.amount);
+  });
+  (expenses||[]).forEach(t=>{
+    const e=byKey[clean(t&&t.transaction_date).slice(0,7)];
+    if(e) e.pengeluaran+=num(t.amount);
+  });
+  (bookings||[]).forEach(b=>{
+    if(clean(b&&b.status).toUpperCase()==='CANCELLED') return;
+    const e=byKey[clean(b&&b.event_date).slice(0,7)];
+    if(e){ e.client+=1; e.booking+=1; }
+  });
+  data.available_years=[...new Set(data.months.map(e=>e.year))];
+  return data;
+}
+/* Label sumbu X: nama bulan pendek; tahun (’YY) ditambah pada bulan
+   pertama setelah tahun berganti, mis. Nov, Des, Jan ’27, Feb. */
+function axisLabels(entries){
+  return entries.map((e,i)=>{
+    let lb=MONTHS_SHORT[e.month-1];
+    if(i>0 && e.year!==entries[i-1].year) lb+=' ’'+String(e.year).slice(2);
+    return lb;
+  });
+}
+/* Rentang panjang: label ditipiskan (maks ~12 tampil), tetapi bulan
+   pergantian tahun dan bulan terakhir selalu tampil. */
+function tickLabelVisibility(entries){
+  const n=entries.length, step=Math.max(1, Math.ceil(n/12));
+  const show=entries.map((e,i)=> i%step===0 || i===n-1);
+  entries.forEach((e,i)=>{
+    if(i>0 && e.year!==entries[i-1].year){
+      show[i]=true;
+      if(step>1){
+        if(i-1>0 && (i-1)%step===0) show[i-1]=false;
+        if(i+1<n-1 && (i+1)%step===0) show[i+1]=false;
+      }
     }
-  }
-  const ref=data.months[refMonth-1];
-  const prev=refMonth>1 ? data.months[refMonth-2]
-    : (prevData ? prevData.months[11] : null);
-  return {entries:entries, ref:ref, prev:prev};
+  });
+  if(step>1 && n>2 && (n-1)%step!==0 && show[n-2] &&
+     entries[n-2].year===entries[n-3].year) show[n-2]=false;
+  return show;
+}
+function rangeLabelText(entries){
+  if(!entries.length) return '';
+  const a=entries[0], b=entries[entries.length-1];
+  if(a.key===b.key) return MONTHS[a.month-1]+' '+a.year;
+  if(a.year===b.year) return MONTHS_SHORT[a.month-1]+' – '+MONTHS_SHORT[b.month-1]+' '+a.year;
+  return MONTHS_SHORT[a.month-1]+' '+a.year+' – '+MONTHS_SHORT[b.month-1]+' '+b.year;
 }
 function deltaHtml(delta, money, invert, prevLabel){
+  if(!prevLabel) return '<span class="delta flat">—</span>';
   if(delta==null||!isFinite(delta))
     return '<span class="delta flat">— vs '+esc(prevLabel)+'</span>';
   if(delta===0)
@@ -730,10 +821,12 @@ function niceTicks(dataMin, dataMax, money){
   return [dataMin,dataMax];
 }
 /* Line chart SVG responsif. series: [{name,color,values}], labels per
-   titik, selected = indeks bulan terpilih (garis panduan + titik besar).
-   Nilai TIDAK ditulis menempel di titik; titik bisa diklik (lingkaran
-   hit transparan besar, class chart-hit, data-idx) untuk detail bulan. */
-function lineChartSvg(series, labels, money, selected){
+   titik, selected = indeks bulan terpilih (garis panduan + titik besar),
+   tickShow = label sumbu X mana yang tampil (rentang panjang).
+   Nilai TIDAK ditulis menempel di titik; area klik per bulan (rect
+   transparan, class chart-hit, data-idx) membawa jangkar tooltip
+   data-ax/data-ay (fraksi viewBox titik tertinggi bulan itu). */
+function lineChartSvg(series, labels, money, selected, tickShow){
   const W=340,H=196,padL=46,padR=12,padT=14,padB=26;
   const iw=W-padL-padR, ih=H-padT-padB;
   const n=Math.max(1,labels.length);
@@ -744,7 +837,7 @@ function lineChartSvg(series, labels, money, selected){
   const x=i=> n===1 ? padL+iw/2 : padL+iw*i/(n-1);
   const y=v=> padT+ih-(num(v)-tickMin)/(tickMax-tickMin)*ih;
   const tickLabel=t=> money ? compactRp(t) : String(Math.round(t));
-  let out='<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Grafik garis, klik titik untuk detail bulan">';
+  let out='<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Grafik garis, klik titik untuk melihat angka bulan">';
   ticks.forEach(t=>{
     const ty=y(t);
     out+='<line x1="'+padL+'" y1="'+ty.toFixed(1)+'" x2="'+(W-padR)+'" y2="'+ty.toFixed(1)+
@@ -757,9 +850,10 @@ function lineChartSvg(series, labels, money, selected){
       '" y2="'+(padT+ih)+'" stroke="#A9853F" stroke-width="1.5"/>';
   }
   labels.forEach((lb,i)=>{
+    if(tickShow && !tickShow[i]) return;
     const anchor=i===n-1&&n>1 ? 'end' : 'middle';
     out+='<text x="'+x(i).toFixed(1)+'" y="'+(H-8)+'" text-anchor="'+anchor+
-      '" font-size="9.5" fill="#9A8578"'+(i===selected?' font-weight="700"':'')+'>'+esc(lb)+'</text>';
+      '" font-size="'+(n>18?'8.5':'9.5')+'" fill="#9A8578"'+(i===selected?' font-weight="700"':'')+'>'+esc(lb)+'</text>';
   });
   series.forEach(sr=>{
     const pts=sr.values.map((v,i)=>x(i).toFixed(1)+','+y(v).toFixed(1));
@@ -774,40 +868,78 @@ function lineChartSvg(series, labels, money, selected){
         '" fill="#fff" stroke="'+sr.color+'" stroke-width="2" pointer-events="none"/>';
     });
   });
-  /* Lingkaran hit besar transparan per bulan, di lapisan paling atas
-     agar mudah diklik/diketuk di HP. */
+  /* Area klik besar transparan per bulan, di lapisan paling atas agar
+     mudah diklik/diketuk di HP. Jangkar tooltip = titik tertinggi. */
   labels.forEach((lb,i)=>{
     const slotL=i===0 ? padL-8 : (x(i-1)+x(i))/2;
     const slotR=i===n-1 ? W-padR+8 : (x(i)+x(i+1))/2;
-    out+='<rect class="chart-hit" data-idx="'+i+'" x="'+slotL.toFixed(1)+'" y="'+padT+
+    let anchorVal=null;
+    series.forEach(sr=>{ const v=num(sr.values[i]); if(anchorVal===null||v>anchorVal) anchorVal=v; });
+    out+='<rect class="chart-hit" data-idx="'+i+'" data-ax="'+(x(i)/W).toFixed(4)+
+      '" data-ay="'+(y(anchorVal||0)/H).toFixed(4)+
+      '" x="'+slotL.toFixed(1)+'" y="'+padT+
       '" width="'+(slotR-slotL).toFixed(1)+'" height="'+ih+'" fill="transparent">'+
       '<title>'+esc(lb)+'</title></rect>';
   });
   return out+'</svg>';
 }
-/* Kartu detail bulan terpilih: pemasukan, pengeluaran, selisih/laba,
-   jumlah client. */
-function chartDetailHtml(entry){
+/* Isi tooltip melayang: angka saja. Keuangan: bulan tahun +
+   Masuk/Keluar/Selisih. Client: bulan + jumlah client + pemasukan. */
+function finTipHtml(entry){
   if(!entry) return '';
-  const laba=num(entry.pemasukan)-num(entry.pengeluaran);
-  return '<div class="cd-title">'+esc(MONTHS[entry.month-1]+' '+entry.year)+'</div>'+
-    'Pemasukan: '+esc(rp(entry.pemasukan))+'<br>'+
-    'Pengeluaran: '+esc(rp(entry.pengeluaran))+'<br>'+
-    'Selisih (laba): '+esc(rp(laba))+'<br>'+
-    'Client: '+esc(num(entry.client))+' client'+
-    '<div class="cd-hint">Klik titik pada grafik untuk melihat detail bulan lain.</div>';
+  const selisih=num(entry.pemasukan)-num(entry.pengeluaran);
+  const row=(k,v)=>'<div class="ct-row"><span>'+k+'</span><b>'+esc(rp(v))+'</b></div>';
+  return '<div class="ct-title">'+esc(MONTHS[entry.month-1]+' '+entry.year)+'</div>'+
+    row('Masuk', entry.pemasukan)+row('Keluar', entry.pengeluaran)+row('Selisih', selisih);
+}
+function clientTipHtml(entry){
+  if(!entry) return '';
+  return '<div class="ct-title">'+esc(MONTHS[entry.month-1]+' '+entry.year)+'</div>'+
+    '<div class="ct-row"><span>Client</span><b>'+esc(num(entry.client))+'</b></div>'+
+    '<div class="ct-row"><span>Pemasukan</span><b>'+esc(rp(entry.pemasukan))+'</b></div>';
+}
+/* Posisi tooltip di dalam kartu grafik: left = titik tengah tooltip
+   (di-clamp agar tidak keluar kiri/kanan), top = titik jangkar;
+   below=true bila ruang di atas titik tidak cukup (tooltip tampil di
+   bawah titik). Transform CSS yang menggeser dari jangkar. */
+function clampTooltip(anchorX, anchorY, tipW, tipH, wrapW, wrapH){
+  let left=anchorX;
+  if(wrapW>tipW+8) left=Math.min(Math.max(left, tipW/2+4), wrapW-tipW/2-4);
+  else left=wrapW/2;
+  const below=anchorY-tipH-10<4 && anchorY+10+tipH<=wrapH;
+  return {left:left, top:anchorY, below:below};
 }
 /* chart-helpers:end */
 
-async function fetchSummaryCharts(year){
-  if(state.summaryCache[year]) return state.summaryCache[year];
-  const json=await apiPost('summary_charts',{year:year},true);
-  const data=normalizeChartData(json.data||{}, year);
-  state.summaryCache[year]=data;
-  const years=new Set(state.summaryYears||[]);
+async function fetchSummaryRange(from, to){
+  const cacheKey=from+'..'+to;
+  if(state.summaryCache[cacheKey]) return state.summaryCache[cacheKey];
+  let data=null;
+  try{
+    const json=await apiPost('summary_charts', {from:from, to:to}, true);
+    if(isRangeResponse(json.data, from, to)) data=normalizeRangeData(json.data, from, to);
+  }catch(e){
+    if(!state.token) throw e;
+    /* Backend lama / summary_charts belum aktif: fallback lokal. */
+  }
+  if(!data){
+    const res=await Promise.all([
+      apiPost('transactions_list',{},true).then(j=>j.data||[]),
+      apiPost('expenses_list',{},true).then(j=>j.data||[]),
+      apiPost('bookings_list',{},true).then(j=>j.data||[])
+    ]);
+    data=computeRangeLocal(from, to, res[0], res[1], res[2]);
+    data.localFallback=true;
+  }
+  state.summaryCache[cacheKey]=data;
+  const avail=state.summaryAvail||{years:[], min:null, max:null};
+  const years=new Set(avail.years);
   data.available_years.forEach(y=>years.add(y));
-  years.add(year);
-  state.summaryYears=[...years].sort((a,b)=>b-a);
+  avail.years=[...years].sort((a,b)=>a-b);
+  const am=data.available_months||{};
+  if(am.min && (!avail.min || am.min<avail.min)) avail.min=am.min;
+  if(am.max && (!avail.max || am.max>avail.max)) avail.max=am.max;
+  state.summaryAvail=avail;
   return data;
 }
 
@@ -816,8 +948,8 @@ async function fetchSummaryCharts(year){
    dan shortcut input secukupnya. Logo + nama ada di header. */
 async function berandaMonthStats(year, month, bookingsPromise){
   try{
-    const data=await fetchSummaryCharts(year);
-    const e=data.months[month-1];
+    const data=await fetchSummaryRange(ymKey(year,month), ymKey(year,month));
+    const e=data.months[0];
     return {client:e.client, laba:e.pemasukan-e.pengeluaran};
   }catch(err){
     if(!state.token) throw err;
@@ -900,106 +1032,208 @@ async function scrBeranda(){
 
 /* ---------- Summary: HANYA 2 line chart ----------
    1) Pemasukan vs pengeluaran per bulan. 2) Jumlah client per bulan.
-   Data: action summary_charts {year}. */
-function summaryControlsHtml(year){
-  const years=new Set(state.summaryYears||[]);
-  years.add(year); years.add(new Date().getFullYear());
-  const options=[...years].sort((a,b)=>b-a).map(y=>
-    '<option value="'+y+'"'+(y===year?' selected':'')+'>'+y+'</option>').join('');
-  return '<div class="chart-controls">'+
-    '<select id="sumYear" aria-label="Pilih tahun">'+options+'</select>'+
-    '<div class="seg" role="group" aria-label="Rentang bulan">'+
-    '<button data-range="6" class="'+(state.summaryRange===6?'active':'')+'">6 Bulan</button>'+
-    '<button data-range="12" class="'+(state.summaryRange===12?'active':'')+'">12 Bulan</button>'+
+   Data: action summary_charts {from:'YYYY-MM', to:'YYYY-MM'}.
+   Filter rentang bulan-tahun (lintas tahun, maks 36) + preset 6/12.
+   Klik titik: tooltip transparan melayang dekat titik. */
+let monthInputOk=null;
+function monthInputSupported(){
+  if(monthInputOk!==null) return monthInputOk;
+  try{
+    const i=document.createElement('input');
+    i.type='month'; i.value='2026-01';
+    monthInputOk=(i.type==='month' && i.value==='2026-01');
+  }catch(e){ monthInputOk=false; }
+  return monthInputOk;
+}
+function summaryYearOptions(selectedYear){
+  const curYear=new Date().getFullYear(), years=new Set([selectedYear, curYear]);
+  const avail=state.summaryAvail;
+  if(avail){
+    (avail.years||[]).forEach(y=>years.add(y));
+    if(avail.min) years.add(Number(avail.min.slice(0,4)));
+    if(avail.max) years.add(Number(avail.max.slice(0,4)));
+  }
+  let lo=Math.min(...years), hi=Math.max(...years);
+  if(hi-lo<6){ lo=Math.min(lo, curYear-4); hi=Math.max(hi, curYear+1); }
+  const out=[];
+  for(let y=lo; y<=hi; y++) out.push(y);
+  return out;
+}
+/* type=month di Safari modern; browser lama jatuh ke select bulan+tahun. */
+function rangeFieldHtml(id, label, ym){
+  const p=parseYm(ym)||{year:new Date().getFullYear(), month:1};
+  if(monthInputSupported()){
+    return '<div class="range-field"><label for="'+id+'">'+label+'</label>'+
+      '<input type="month" id="'+id+'" value="'+esc(ym)+'"></div>';
+  }
+  const monthOpts=MONTHS.map((m,i)=>'<option value="'+(i+1)+'"'+
+    (i+1===p.month?' selected':'')+'>'+m+'</option>').join('');
+  const yearOpts=summaryYearOptions(p.year).map(y=>'<option value="'+y+'"'+
+    (y===p.year?' selected':'')+'>'+y+'</option>').join('');
+  return '<div class="range-field"><label>'+label+'</label><div class="range-selects">'+
+    '<select id="'+id+'Month" aria-label="'+label+' bulan">'+monthOpts+'</select>'+
+    '<select id="'+id+'Year" aria-label="'+label+' tahun">'+yearOpts+'</select>'+
     '</div></div>';
 }
+function summaryControlsHtml(){
+  return '<div class="chart-controls"><div class="range-row">'+
+    rangeFieldHtml('sumFrom','Mulai',state.summaryFrom)+
+    '<div class="range-sep">–</div>'+
+    rangeFieldHtml('sumTo','Akhir',state.summaryTo)+
+    '</div><div class="msg err" id="rangeErr" hidden></div>'+
+    '<div class="seg" role="group" aria-label="Preset rentang">'+
+    '<button data-preset="6" class="'+(state.summaryPreset===6?'active':'')+'">6 Bulan</button>'+
+    '<button data-preset="12" class="'+(state.summaryPreset===12?'active':'')+'">12 Bulan</button>'+
+    '</div></div>';
+}
+function readRangeInputs(){
+  if(monthInputSupported()){
+    const a=$('#sumFrom'), b=$('#sumTo');
+    return {from:a?a.value:'', to:b?b.value:''};
+  }
+  const read=id=>{
+    const m=$('#'+id+'Month'), y=$('#'+id+'Year');
+    return (m&&y) ? ymKey(Number(y.value), Number(m.value)) : '';
+  };
+  return {from:read('sumFrom'), to:read('sumTo')};
+}
 function wireSummaryControls(){
-  const sel=$('#sumYear');
-  if(sel) sel.onchange=()=>{ state.summaryYear=Number(sel.value); scrSummary(); };
-  document.querySelectorAll('[data-range]').forEach(b=>{
+  const applyCustom=()=>{
+    const r=readRangeInputs(), v=validateRange(r.from, r.to), err=$('#rangeErr');
+    if(!v.ok){
+      if(err){ err.textContent=v.error; err.hidden=false; }
+      return;
+    }
+    if(err) err.hidden=true;
+    if(r.from===state.summaryFrom && r.to===state.summaryTo && !state.summaryPreset) return;
+    state.summaryFrom=r.from; state.summaryTo=r.to; state.summaryPreset=null;
+    scrSummary();
+  };
+  ['sumFrom','sumTo','sumFromMonth','sumFromYear','sumToMonth','sumToYear'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el) el.onchange=applyCustom;
+  });
+  document.querySelectorAll('[data-preset]').forEach(b=>{
     b.onclick=()=>{
-      const r=Number(b.dataset.range);
-      if(r!==state.summaryRange){ state.summaryRange=r; scrSummary(); }
+      const n=Number(b.dataset.preset), now=new Date();
+      const to=ymKey(now.getFullYear(), now.getMonth()+1);
+      const from=addMonthsYm(to, -(n-1));
+      if(state.summaryPreset===n && state.summaryFrom===from && state.summaryTo===to) return;
+      state.summaryFrom=from; state.summaryTo=to; state.summaryPreset=n;
+      scrSummary();
     };
   });
 }
 async function scrSummary(){
   const seq=beginScreen();
-  const now=new Date(), curYear=now.getFullYear(), curMonth=now.getMonth()+1;
-  if(!state.summaryYear) state.summaryYear=curYear;
-  const year=state.summaryYear;
-  const refMonth=year===curYear ? curMonth : 12;
-  if(!state.summaryCache[year]){
-    main.innerHTML='<h2>Summary</h2>'+summaryControlsHtml(year)+loadingHtml();
+  const now=new Date(), curYm=ymKey(now.getFullYear(), now.getMonth()+1);
+  if(!state.summaryFrom || !state.summaryTo){
+    state.summaryTo=curYm;
+    state.summaryFrom=addMonthsYm(curYm, -5);
+    state.summaryPreset=6;
+  }
+  const from=state.summaryFrom, to=state.summaryTo;
+  if(!state.summaryCache[from+'..'+to]){
+    main.innerHTML='<h2>Summary</h2>'+summaryControlsHtml()+loadingHtml();
     wireSummaryControls();
   }
-  let data, prevData=null;
+  let data;
   try{
-    data=await fetchSummaryCharts(year);
-    const needPrev=refMonth===1||(state.summaryRange===6&&refMonth<6);
-    if(needPrev){
-      try{ prevData=await fetchSummaryCharts(year-1); }catch(e){ prevData=null; }
-    }
+    data=await fetchSummaryRange(from, to);
   }catch(e){
     if(stale(seq)||!state.token) return;
-    main.innerHTML='<h2>Summary</h2>'+summaryControlsHtml(year)+
+    main.innerHTML='<h2>Summary</h2>'+summaryControlsHtml()+
       errHtml('Gagal memuat grafik: '+e.message,'retry');
     wireSummaryControls();
     const r=$('#retry'); if(r) r.onclick=scrSummary;
     return;
   }
   if(stale(seq)) return;
-  const win=chartWindow(data, prevData, state.summaryRange, refMonth);
-  const labels=win.entries.map(e=>MONTHS_SHORT[e.month-1]);
-  const refLabel=year===curYear
-    ? 'Bulan ini • '+MONTHS[curMonth-1]+' '+year
-    : MONTHS[11]+' '+year;
-  const prevLabel=MONTHS_SHORT[refMonth===1?11:refMonth-2];
-  const delta=key=>win.prev ? win.ref[key]-win.prev[key] : null;
+  const entries=data.months;
+  const labels=axisLabels(entries), tickShow=tickLabelVisibility(entries);
+  const ref=entries[entries.length-1];
+  const prev=entries.length>1 ? entries[entries.length-2] : null;
+  const subLabel=rangeLabelText(entries)+' • per bulan';
+  const refTag=MONTHS_SHORT[ref.month-1]+' '+ref.year;
+  const prevLabel=prev ? MONTHS_SHORT[prev.month-1]+
+    (prev.year!==ref.year ? ' ’'+String(prev.year).slice(2) : '') : '';
+  const delta=key=>prev ? ref[key]-prev[key] : null;
   const legend=items=>'<div class="legend-line">'+items.map(i=>
     '<span class="li"><span class="sw" style="background:'+i[1]+'"></span>'+esc(i[0])+'</span>').join('')+'</div>';
-  main.innerHTML='<h2>Summary</h2>'+summaryControlsHtml(year)+
+  main.innerHTML='<h2>Summary</h2>'+summaryControlsHtml()+
     '<div class="card chart-card"><div class="chart-head">'+
     '<div class="chart-title">Pemasukan vs Pengeluaran</div>'+
-    '<div class="chart-sub">'+esc(refLabel)+' • per bulan</div></div>'+
+    '<div class="chart-sub">'+esc(subLabel)+'</div></div>'+
     '<div class="chart-stats">'+
-    '<div class="cstat"><div class="ck">Pemasukan</div><div class="cv">'+rp(win.ref.pemasukan)+'</div>'+
+    '<div class="cstat"><div class="ck">Pemasukan • '+esc(refTag)+'</div><div class="cv">'+rp(ref.pemasukan)+'</div>'+
     deltaHtml(delta('pemasukan'),true,false,prevLabel)+'</div>'+
-    '<div class="cstat"><div class="ck">Pengeluaran</div><div class="cv">'+rp(win.ref.pengeluaran)+'</div>'+
+    '<div class="cstat"><div class="ck">Pengeluaran • '+esc(refTag)+'</div><div class="cv">'+rp(ref.pengeluaran)+'</div>'+
     deltaHtml(delta('pengeluaran'),true,true,prevLabel)+'</div></div>'+
     legend([['Pemasukan','#4E7A5A'],['Pengeluaran','#B5544A']])+
-    '<div id="finChart"></div><div class="chart-detail" id="finDetail"></div></div>'+
+    '<div class="chart-wrap"><div id="finChart"></div>'+
+    '<div class="chart-tip" id="finTip" hidden></div></div></div>'+
     '<div class="card chart-card"><div class="chart-head">'+
     '<div class="chart-title">Jumlah Client</div>'+
-    '<div class="chart-sub">'+esc(refLabel)+' • per bulan</div></div>'+
+    '<div class="chart-sub">'+esc(subLabel)+'</div></div>'+
     '<div class="chart-stats single">'+
-    '<div class="cstat"><div class="ck">Client</div><div class="cv">'+win.ref.client+'</div>'+
+    '<div class="cstat"><div class="ck">Client • '+esc(refTag)+'</div><div class="cv">'+ref.client+'</div>'+
     deltaHtml(delta('client'),false,false,prevLabel)+'</div></div>'+
     legend([['Client','#B76E79']])+
-    '<div id="clientChart"></div><div class="chart-detail" id="clientDetail"></div></div>';
+    '<div class="chart-wrap"><div id="clientChart"></div>'+
+    '<div class="chart-tip" id="clientTip" hidden></div></div></div>';
   wireSummaryControls();
-  /* Detail bulan terpilih: awal bulan terakhir tampil; klik titik di
-     grafik mana pun mengganti detail kedua kartu (sinkron) tanpa
-     memuat ulang layar. */
-  let selected=win.entries.length-1;
-  const renderCharts=()=>{
-    const fin=$('#finChart'), cli=$('#clientChart');
-    if(!fin||!cli) return;
-    fin.innerHTML=lineChartSvg([
-      {name:'Pemasukan',color:'#4E7A5A',values:win.entries.map(e=>e.pemasukan)},
-      {name:'Pengeluaran',color:'#B5544A',values:win.entries.map(e=>e.pengeluaran)}
-    ],labels,true,selected);
-    cli.innerHTML=lineChartSvg([
-      {name:'Client',color:'#B76E79',values:win.entries.map(e=>e.client)}
-    ],labels,false,selected);
-    const detail=chartDetailHtml(win.entries[selected]);
-    $('#finDetail').innerHTML=detail;
-    $('#clientDetail').innerHTML=detail;
-    document.querySelectorAll('.chart-hit').forEach(el=>{
-      el.onclick=()=>{ selected=Number(el.dataset.idx); renderCharts(); };
-    });
+  /* Klik titik: garis panduan + tooltip transparan melayang dekat
+     titik pada grafik yang diklik; klik titik yang sama lagi
+     menyembunyikan tooltip grafik itu. Kedua grafik INDEPENDEN
+     sepenuhnya: state pilihan/tooltip terpisah dan klik di satu
+     grafik tidak menyentuh highlight/tooltip grafik lainnya. */
+  const chartState={
+    fin:{selected:entries.length-1, tip:false},
+    client:{selected:entries.length-1, tip:false}
   };
-  renderCharts();
+  const positionTip=chart=>{
+    const st=chartState[chart];
+    const tip=$('#'+(chart==='fin'?'finTip':'clientTip'));
+    if(!tip) return;
+    if(!st.tip){ tip.hidden=true; return; }
+    tip.innerHTML=(chart==='fin' ? finTipHtml : clientTipHtml)(entries[st.selected]);
+    tip.hidden=false;
+    const wrap=tip.parentElement, svg=wrap.querySelector('svg.chart');
+    const hit=svg ? svg.querySelector('.chart-hit[data-idx="'+st.selected+'"]') : null;
+    if(!svg||!hit){ tip.hidden=true; return; }
+    const wr=wrap.getBoundingClientRect(), sr=svg.getBoundingClientRect();
+    const anchorX=sr.left-wr.left+num(hit.dataset.ax)*sr.width;
+    const anchorY=sr.top-wr.top+num(hit.dataset.ay)*sr.height;
+    const pos=clampTooltip(anchorX, anchorY, tip.offsetWidth, tip.offsetHeight,
+      wrap.clientWidth, wrap.clientHeight);
+    tip.style.left=pos.left+'px';
+    tip.style.top=pos.top+'px';
+    tip.classList.toggle('below', pos.below);
+  };
+  const renderChart=chart=>{
+    const st=chartState[chart];
+    const box=$('#'+(chart==='fin'?'finChart':'clientChart'));
+    if(!box) return;
+    box.innerHTML=chart==='fin'
+      ? lineChartSvg([
+          {name:'Pemasukan',color:'#4E7A5A',values:entries.map(e=>e.pemasukan)},
+          {name:'Pengeluaran',color:'#B5544A',values:entries.map(e=>e.pengeluaran)}
+        ],labels,true,st.selected,tickShow)
+      : lineChartSvg([
+          {name:'Client',color:'#B76E79',values:entries.map(e=>e.client)}
+        ],labels,false,st.selected,tickShow);
+    box.querySelectorAll('.chart-hit').forEach(el=>{
+      el.onclick=()=>{
+        const idx=Number(el.dataset.idx);
+        st.tip=!(st.tip && st.selected===idx);
+        st.selected=idx;
+        renderChart(chart);
+      };
+    });
+    positionTip(chart);
+  };
+  renderChart('fin');
+  renderChart('client');
 }
 
 /* ---------- Daftar booking lengkap + detail ---------- */
