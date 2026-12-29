@@ -289,6 +289,11 @@ img,svg{max-width:100%}
 .legend-line .li{display:inline-flex;align-items:center;gap:7px}
 .legend-line .sw{width:18px;height:3px;border-radius:99px;display:inline-block;flex:none}
 svg.chart{width:100%;height:auto;display:block}
+.chart-hit{cursor:pointer}
+.chart-detail{margin:4px 4px 10px;background:#FCF6EC;border:1px solid var(--line);
+  border-radius:14px;padding:12px 14px;font-size:13.5px;line-height:1.55;color:var(--maroon)}
+.chart-detail .cd-title{font-weight:800;margin-bottom:2px}
+.chart-detail .cd-hint{font-size:11.5px;color:var(--muted);margin-top:4px}
 @media (max-width:380px){
   main{padding-left:16px;padding-right:16px}
   header{padding-left:14px;padding-right:14px}
@@ -699,47 +704,98 @@ function deltaHtml(delta, money, invert, prevLabel){
   return '<span class="delta '+(good?'good':'bad')+'">'+
     (delta>0?'▲ ':'▼ ')+esc(amount)+' vs '+esc(prevLabel)+'</span>';
 }
-/* Line chart SVG responsif. series: [{name,color,values}], labels per titik. */
-function lineChartSvg(series, labels, money){
+/* Tick sumbu Y nice-numbers: langkah terkecil dari deret rapi
+   (uang: 1/2/2,5/5 x 10^n; client: 1/2/5 x 10^n) dengan interval
+   <= 6, batas dibulatkan keluar ke kelipatan langkah. Jadi label
+   grid selalu bulat rapi (0,1,2,3,4,5 / 0,1jt,2jt...) dan titik
+   nilai 1 tepat di garis berlabel 1. */
+function niceTicks(dataMin, dataMax, money){
+  if(dataMin===0&&dataMax===0)
+    return money ? [0,250000,500000,750000,1000000] : [0,1,2,3,4,5];
+  const steps=new Set();
+  for(let pow=1;pow<=1e12;pow*=10){
+    steps.add(pow); steps.add(5*pow);
+    if(money) steps.add(25*pow); else steps.add(2*pow);
+  }
+  const sorted=[...steps].sort((a,b)=>a-b);
+  for(const step of sorted){
+    const tickMin=Math.floor(dataMin/step)*step;
+    const intervals=Math.max(1,Math.ceil((dataMax-tickMin)/step));
+    if(intervals<=6){
+      const ticks=[];
+      for(let i=0;i<=intervals;i++) ticks.push(tickMin+i*step);
+      return ticks;
+    }
+  }
+  return [dataMin,dataMax];
+}
+/* Line chart SVG responsif. series: [{name,color,values}], labels per
+   titik, selected = indeks bulan terpilih (garis panduan + titik besar).
+   Nilai TIDAK ditulis menempel di titik; titik bisa diklik (lingkaran
+   hit transparan besar, class chart-hit, data-idx) untuk detail bulan. */
+function lineChartSvg(series, labels, money, selected){
   const W=340,H=196,padL=46,padR=12,padT=14,padB=26;
   const iw=W-padL-padR, ih=H-padT-padB;
   const n=Math.max(1,labels.length);
-  let min=0,max=0;
-  series.forEach(sr=>sr.values.forEach(v=>{ v=num(v); if(v<min)min=v; if(v>max)max=v; }));
-  if(max===min) max=min+1;                 // semua nol: garis datar di dasar
-  if(max>0) max=max*1.08;                   // ruang napas di atas titik tertinggi
+  let dataMin=0,dataMax=0;
+  series.forEach(sr=>sr.values.forEach(v=>{ v=num(v); if(v<dataMin)dataMin=v; if(v>dataMax)dataMax=v; }));
+  const ticks=niceTicks(dataMin,dataMax,money);
+  const tickMin=ticks[0], tickMax=ticks[ticks.length-1];
   const x=i=> n===1 ? padL+iw/2 : padL+iw*i/(n-1);
-  const y=v=> padT+ih-(num(v)-min)/(max-min)*ih;
-  const tickLabel=t=> money ? compactRp(t)
-    : String(Math.round(t*10)/10).replace('.',',').replace(',0','');
-  let out='<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Grafik garis">';
-  for(let i=0;i<=3;i++){
-    const t=min+(max-min)*i/3, ty=y(t);
+  const y=v=> padT+ih-(num(v)-tickMin)/(tickMax-tickMin)*ih;
+  const tickLabel=t=> money ? compactRp(t) : String(Math.round(t));
+  let out='<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Grafik garis, klik titik untuk detail bulan">';
+  ticks.forEach(t=>{
+    const ty=y(t);
     out+='<line x1="'+padL+'" y1="'+ty.toFixed(1)+'" x2="'+(W-padR)+'" y2="'+ty.toFixed(1)+
       '" stroke="#EFE2D2" stroke-width="1"/>'+
       '<text x="'+(padL-6)+'" y="'+(ty+3).toFixed(1)+'" text-anchor="end" font-size="9.5" fill="#9A8578">'+
       esc(tickLabel(t))+'</text>';
+  });
+  if(selected>=0&&selected<n){
+    out+='<line x1="'+x(selected).toFixed(1)+'" y1="'+padT+'" x2="'+x(selected).toFixed(1)+
+      '" y2="'+(padT+ih)+'" stroke="#A9853F" stroke-width="1.5"/>';
   }
   labels.forEach((lb,i)=>{
     const anchor=i===n-1&&n>1 ? 'end' : 'middle';
     out+='<text x="'+x(i).toFixed(1)+'" y="'+(H-8)+'" text-anchor="'+anchor+
-      '" font-size="9.5" fill="#9A8578">'+esc(lb)+'</text>';
+      '" font-size="9.5" fill="#9A8578"'+(i===selected?' font-weight="700"':'')+'>'+esc(lb)+'</text>';
   });
   series.forEach(sr=>{
     const pts=sr.values.map((v,i)=>x(i).toFixed(1)+','+y(v).toFixed(1));
     if(series.length===1&&n>1){
-      out+='<path d="M'+pts.join(' L')+' L'+x(n-1).toFixed(1)+','+y(Math.max(min,0)).toFixed(1)+
-        ' L'+x(0).toFixed(1)+','+y(Math.max(min,0)).toFixed(1)+' Z" fill="'+sr.color+'" opacity="0.10"/>';
+      out+='<path d="M'+pts.join(' L')+' L'+x(n-1).toFixed(1)+','+y(Math.max(tickMin,0)).toFixed(1)+
+        ' L'+x(0).toFixed(1)+','+y(Math.max(tickMin,0)).toFixed(1)+' Z" fill="'+sr.color+'" opacity="0.10"/>';
     }
     if(n>1) out+='<polyline points="'+pts.join(' ')+'" fill="none" stroke="'+sr.color+
       '" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
     sr.values.forEach((v,i)=>{
-      out+='<circle cx="'+x(i).toFixed(1)+'" cy="'+y(v).toFixed(1)+'" r="3.2" fill="#fff" stroke="'+
-        sr.color+'" stroke-width="2"><title>'+esc(sr.name+' '+labels[i]+': '+(money?rp(v):num(v)))+
-        '</title></circle>';
+      out+='<circle cx="'+x(i).toFixed(1)+'" cy="'+y(v).toFixed(1)+'" r="'+(i===selected?5:3.2)+
+        '" fill="#fff" stroke="'+sr.color+'" stroke-width="2" pointer-events="none"/>';
     });
   });
+  /* Lingkaran hit besar transparan per bulan, di lapisan paling atas
+     agar mudah diklik/diketuk di HP. */
+  labels.forEach((lb,i)=>{
+    const slotL=i===0 ? padL-8 : (x(i-1)+x(i))/2;
+    const slotR=i===n-1 ? W-padR+8 : (x(i)+x(i+1))/2;
+    out+='<rect class="chart-hit" data-idx="'+i+'" x="'+slotL.toFixed(1)+'" y="'+padT+
+      '" width="'+(slotR-slotL).toFixed(1)+'" height="'+ih+'" fill="transparent">'+
+      '<title>'+esc(lb)+'</title></rect>';
+  });
   return out+'</svg>';
+}
+/* Kartu detail bulan terpilih: pemasukan, pengeluaran, selisih/laba,
+   jumlah client. */
+function chartDetailHtml(entry){
+  if(!entry) return '';
+  const laba=num(entry.pemasukan)-num(entry.pengeluaran);
+  return '<div class="cd-title">'+esc(MONTHS[entry.month-1]+' '+entry.year)+'</div>'+
+    'Pemasukan: '+esc(rp(entry.pemasukan))+'<br>'+
+    'Pengeluaran: '+esc(rp(entry.pengeluaran))+'<br>'+
+    'Selisih (laba): '+esc(rp(laba))+'<br>'+
+    'Client: '+esc(num(entry.client))+' client'+
+    '<div class="cd-hint">Klik titik pada grafik untuk melihat detail bulan lain.</div>';
 }
 /* chart-helpers:end */
 
@@ -912,10 +968,7 @@ async function scrSummary(){
     '<div class="cstat"><div class="ck">Pengeluaran</div><div class="cv">'+rp(win.ref.pengeluaran)+'</div>'+
     deltaHtml(delta('pengeluaran'),true,true,prevLabel)+'</div></div>'+
     legend([['Pemasukan','#4E7A5A'],['Pengeluaran','#B5544A']])+
-    lineChartSvg([
-      {name:'Pemasukan',color:'#4E7A5A',values:win.entries.map(e=>e.pemasukan)},
-      {name:'Pengeluaran',color:'#B5544A',values:win.entries.map(e=>e.pengeluaran)}
-    ],labels,true)+'</div>'+
+    '<div id="finChart"></div><div class="chart-detail" id="finDetail"></div></div>'+
     '<div class="card chart-card"><div class="chart-head">'+
     '<div class="chart-title">Jumlah Client</div>'+
     '<div class="chart-sub">'+esc(refLabel)+' • per bulan</div></div>'+
@@ -923,10 +976,30 @@ async function scrSummary(){
     '<div class="cstat"><div class="ck">Client</div><div class="cv">'+win.ref.client+'</div>'+
     deltaHtml(delta('client'),false,false,prevLabel)+'</div></div>'+
     legend([['Client','#B76E79']])+
-    lineChartSvg([
-      {name:'Client',color:'#B76E79',values:win.entries.map(e=>e.client)}
-    ],labels,false)+'</div>';
+    '<div id="clientChart"></div><div class="chart-detail" id="clientDetail"></div></div>';
   wireSummaryControls();
+  /* Detail bulan terpilih: awal bulan terakhir tampil; klik titik di
+     grafik mana pun mengganti detail kedua kartu (sinkron) tanpa
+     memuat ulang layar. */
+  let selected=win.entries.length-1;
+  const renderCharts=()=>{
+    const fin=$('#finChart'), cli=$('#clientChart');
+    if(!fin||!cli) return;
+    fin.innerHTML=lineChartSvg([
+      {name:'Pemasukan',color:'#4E7A5A',values:win.entries.map(e=>e.pemasukan)},
+      {name:'Pengeluaran',color:'#B5544A',values:win.entries.map(e=>e.pengeluaran)}
+    ],labels,true,selected);
+    cli.innerHTML=lineChartSvg([
+      {name:'Client',color:'#B76E79',values:win.entries.map(e=>e.client)}
+    ],labels,false,selected);
+    const detail=chartDetailHtml(win.entries[selected]);
+    $('#finDetail').innerHTML=detail;
+    $('#clientDetail').innerHTML=detail;
+    document.querySelectorAll('.chart-hit').forEach(el=>{
+      el.onclick=()=>{ selected=Number(el.dataset.idx); renderCharts(); };
+    });
+  };
+  renderCharts();
 }
 
 /* ---------- Daftar booking lengkap + detail ---------- */
