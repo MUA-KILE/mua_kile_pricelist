@@ -232,7 +232,7 @@ const $ = (s, el) => (el || document).querySelector(s);
 const main = $('#main');
 
 const state = {
-  tab: 'beranda', view: 'beranda', seq: 0, katalogTab: 'paket',
+  tab: 'beranda', view: 'beranda', seq: 0, lastPortfolio: null,
   token: localStorage.getItem('mk_token') || '',
   user: JSON.parse(localStorage.getItem('mk_user') || 'null'),
   calYear: null, calMonth: null,
@@ -349,17 +349,15 @@ const ICON={
 };
 
 /* ---------- navigasi ----------
-   Bottom nav: Summary | Input | Jadwal | Paket | Portfolio.
+   Bottom nav 4 tab seperti Android: Beranda, Summary, Input, Jadwal.
+   Portfolio tidak ditampilkan sebagai galeri (berat); hanya diinput
+   lewat Input dan pratinjau hasil foto yang baru ditambahkan.
    Tanpa token: hanya layar login (login gate), nav disembunyikan. */
-/* 5 tab seperti Android: Beranda, Summary, Input, Jadwal, Katalog.
-   Paket & Portfolio ada di tab Katalog (sub-tab) dan juga dibuka
-   lewat "Lihat Detail" dari Beranda/Summary. */
 const TABS=[
   {id:'beranda', ic:ICON.home, lb:'Beranda', view:'beranda'},
   {id:'summary', ic:ICON.chart, lb:'Summary', view:'summary'},
   {id:'input',   ic:ICON.plus, lb:'Input',   view:'hub'},
-  {id:'jadwal',  ic:ICON.calendar, lb:'Jadwal',  view:'jadwal'},
-  {id:'katalog', ic:ICON.katalog, lb:'Katalog', view:'paket'}
+  {id:'jadwal',  ic:ICON.calendar, lb:'Jadwal',  view:'jadwal'}
 ];
 function go(tab,view){ state.tab=tab; state.view=view; render(); window.scrollTo(0,0); }
 function renderNav(){
@@ -374,7 +372,7 @@ function renderNav(){
     b.onclick=()=>{
       const t=TABS.find(x=>x.id===b.dataset.tab);
       state.editingPackage=null; state.editingPortfolio=null; state.pendingPhoto=null;
-      go(t.id, t.id==='katalog' ? state.katalogTab : t.view);
+      go(t.id, t.view);
     };
   });
 }
@@ -384,7 +382,7 @@ function render(){
   const views={beranda:scrBeranda,summary:scrSummary,bookings:scrBookings,bookingDetail:scrBookingDetail,
     hub:scrInputHub,bookingForm:scrBookingForm,packageInput:scrPackageInput,
     portfolioInput:scrPortfolioInput,blocks:scrBlocks,finance:scrFinance,
-    jadwal:scrJadwal,paket:scrPaket,portfolio:scrPortfolio};
+    jadwal:scrJadwal,paket:scrPaket};
   (views[state.view]||scrSummary)();
 }
 function backHead(title,label){
@@ -458,15 +456,6 @@ function confirmDelete(what){
     $('#mYes').onclick=()=>done(true);
     wrap.onclick=e=>{ if(e.target===wrap) done(false); };
   });
-}
-function katalogTabs(active){
-  return '<div class="tabs"><button id="kPaket" class="'+(active==='paket'?'active':'')+'">Paket</button>'+
-    '<button id="kPortfolio" class="'+(active==='portfolio'?'active':'')+'">Portfolio</button></div>';
-}
-function wireKatalogTabs(){
-  const a=$('#kPaket'), b=$('#kPortfolio');
-  if(a) a.onclick=()=>{ state.katalogTab='paket'; go('katalog','paket'); };
-  if(b) b.onclick=()=>{ state.katalogTab='portfolio'; go('katalog','portfolio'); };
 }
 
 /* ---------- komponen bersama ---------- */
@@ -650,15 +639,13 @@ async function scrSummary(){
 
     secHead('Portfolio','dPortfolio')+
     (portfolio.length
-      ? '<div class="thumbs">'+portfolio.slice(0,6).map(p=>
-          imgTag(clean(p.image_url),{size:400,alt:clean(p.title)})).join('')+'</div>'+
-        '<div class="meta" style="margin-top:8px">'+portfolio.length+' foto portfolio</div>'
-      : '<div class="empty">Belum ada portfolio.</div>');
+      ? '<div class="card"><div class="meta">'+portfolio.length+' foto portfolio tersimpan</div></div>'
+      : '<div class="empty">Belum ada portfolio. Tambahkan lewat Input › Portfolio.</div>');
   $('#dFinance').onclick=()=>{ state.financeBack='summary'; state.financeTab='in'; go('summary','finance'); };
   $('#dBookings').onclick=()=>go('summary','bookings');
   $('#dJadwal').onclick=()=>go('jadwal','jadwal');
-  $('#dPaket').onclick=()=>{ state.katalogTab='paket'; go('katalog','paket'); };
-  $('#dPortfolio').onclick=()=>{ state.katalogTab='portfolio'; go('katalog','portfolio'); };
+  $('#dPaket').onclick=()=>go('summary','paket');
+  $('#dPortfolio').onclick=()=>{ state.editingPortfolio=null; state.pendingPhoto=null; go('input','portfolioInput'); };
   wireBookingCards('summary');
 }
 
@@ -853,7 +840,7 @@ async function scrPaket(){
     return;
   }
   if(stale(seq)) return;
-  main.innerHTML='<h2>Katalog</h2>'+katalogTabs('paket')+
+  main.innerHTML=backHead('Paket','Summary')+
     '<button class="btn gold" id="addPkg" style="margin-bottom:12px">Tambah Paket</button>'+
     (list.length?list.map((p,i)=>
       '<div class="card"><div class="cat">'+esc(clean(p.category))+'</div>'+
@@ -866,7 +853,7 @@ async function scrPaket(){
       '<button class="btn small ghost" data-edit="'+i+'">Edit</button>'+
       '<button class="btn small danger" data-del="'+esc(p.package_id)+'" data-name="'+esc(clean(p.package_name))+'">Hapus</button></div></div>').join('')
       :'<div class="empty">Belum ada paket.</div>');
-  wireKatalogTabs();
+  wireBack('summary','summary');
   $('#addPkg').onclick=()=>{ state.editingPackage=null; go('input','packageInput'); };
   document.querySelectorAll('[data-book]').forEach(b=>b.onclick=()=>{
     sessionStorage.setItem('mk_pkg',b.dataset.book); go('input','bookingForm');
@@ -879,39 +866,6 @@ async function scrPaket(){
     try{ await apiPost('packages_delete',{package_id:b.dataset.del},true);
       toast('Paket dihapus.'); scrPaket(); }
     catch(e){ toast('❌ '+e.message); }
-  });
-}
-
-/* ---------- Portfolio (tab: semua foto) ---------- */
-async function scrPortfolio(){
-  const seq=beginScreen();
-  main.innerHTML='<h2>Portfolio</h2>'+loadingHtml();
-  let list;
-  try{ list=(await apiPost('portfolio_list',{},true)).data||[]; }
-  catch(e){
-    if(stale(seq)||!state.token) return;
-    main.innerHTML='<h2>Portfolio</h2>'+errHtml(e.message,'retry');
-    const r=$('#retry'); if(r) r.onclick=scrPortfolio;
-    return;
-  }
-  if(stale(seq)) return;
-  main.innerHTML='<h2>Katalog</h2>'+katalogTabs('portfolio')+
-    '<button class="btn gold" id="addPf" style="margin-bottom:12px">Tambah Portfolio</button>'+
-    (list.length
-      ? '<div class="grid">'+list.map((p,i)=>
-          '<div class="item" data-edit="'+i+'">'+
-          imgTag(clean(p.image_url),{size:800,alt:clean(p.title)})+
-          '<div class="b"><div class="cat">'+esc(clean(p.category))+'</div>'+
-          '<div class="ttl">'+esc(clean(p.title))+'</div>'+
-          '<div class="meta">'+esc(clean(p.status)||'ACTIVE')+
-          (clean(p.description)?' • '+esc(clean(p.description)):'')+'</div></div></div>').join('')+'</div>'+
-        '<div class="meta" style="margin-top:10px;text-align:center">Tap foto untuk edit / hapus.</div>'
-      : '<div class="empty">Belum ada portfolio.</div>');
-  wireKatalogTabs();
-  $('#addPf').onclick=()=>{ state.editingPortfolio=null; state.pendingPhoto=null; go('input','portfolioInput'); };
-  document.querySelectorAll('[data-edit]').forEach(el=>el.onclick=()=>{
-    state.editingPortfolio=list[Number(el.dataset.edit)]; state.pendingPhoto=null;
-    go('input','portfolioInput');
   });
 }
 
@@ -1136,6 +1090,28 @@ async function processPhoto(file){
   };
 }
 
+/* Opsi judul portfolio dan kategori yang mengikuti judulnya.
+   Digabung dengan judul/kategori dari data yang sudah ada. */
+const PF_CATEGORIES={
+  'Wedding':['Akad','Resepsi','Bridesmaid','Pagar Ayu','Pre-Wedding'],
+  'Engagement':['Lamaran','Engagement'],
+  'Graduation':['Wisuda','Sumpah Profesi','Graduation'],
+  'Bridesmaid':['Bridesmaid','Pagar Ayu'],
+  'Party':['Party','Ulang Tahun','Acara'],
+  'Photoshoot':['Photoshoot','Editorial','Pre-Wedding']
+};
+const PF_ADD_NEW='__add_new__';
+function pfTitleOptions(list){
+  const set=new Set(Object.keys(PF_CATEGORIES));
+  list.forEach(p=>{ const t=clean(p.title).trim(); if(t) set.add(t); });
+  return [...set];
+}
+function pfCategoryOptions(list,title){
+  const set=new Set(PF_CATEGORIES[title]||[]);
+  list.filter(p=>clean(p.title).trim().toLowerCase()===String(title).trim().toLowerCase())
+    .forEach(p=>{ const c=clean(p.category).trim(); if(c) set.add(c); });
+  return [...set];
+}
 async function scrPortfolioInput(){
   const seq=beginScreen();
   main.innerHTML=backHead('Input Portfolio','Input')+loadingHtml(); wireBack('input','hub');
@@ -1150,7 +1126,23 @@ async function scrPortfolioInput(){
   }
   if(stale(seq)) return;
   const ed=state.editingPortfolio;
+  const titles=pfTitleOptions(list);
+  const edTitle=ed?clean(ed.title).trim():'';
+  const titleIsCustom=!!edTitle&&!titles.includes(edTitle);
+  const selTitle=titleIsCustom?PF_ADD_NEW:(edTitle||titles[0]);
+  const cats=pfCategoryOptions(list,titleIsCustom?edTitle:selTitle);
+  const edCat=ed?clean(ed.category).trim():'';
+  const catIsCustom=!!edCat&&!cats.includes(edCat);
+  const selCat=catIsCustom?PF_ADD_NEW:(edCat||cats[0]||PF_ADD_NEW);
+  const opt=(v,label,sel)=>'<option value="'+esc(v)+'"'+(sel?' selected':'')+'>'+esc(label)+'</option>';
+  const last=state.lastPortfolio;
   main.innerHTML=backHead('Input Portfolio','Input')+
+    (last?'<div class="card"><h3 style="margin-top:0">✓ Portfolio ditambahkan</h3>'+
+      imgTag(clean(last.image_url),{size:800,alt:clean(last.title),cls:''})
+        .replace('<img ','<img style="width:100%;height:240px;object-fit:cover;border-radius:13px" ')+
+      '<div class="pkg-name" style="margin-top:10px">'+esc(clean(last.title))+'</div>'+
+      '<div class="meta">'+esc(clean(last.category))+
+      (clean(last.description)?' • '+esc(clean(last.description)):'')+'</div></div>':'')+
     '<div class="card"><h3 style="margin-top:0">'+(ed?'Edit Portfolio':'Tambah Portfolio')+'</h3>'+
     '<div class="msg" id="pf_msg"></div>'+
     (ed&&clean(ed.image_url)?imgTag(clean(ed.image_url),{size:800,alt:clean(ed.title),
@@ -1159,23 +1151,64 @@ async function scrPortfolioInput(){
     '<input id="pf_file" type="file" accept="image/*">'+
     '<img id="pf_preview" alt="Pratinjau foto">'+
     '<div class="meta" id="pf_status" style="margin-top:6px"></div>'+
-    '<label>Judul *</label><input id="pf_title" value="'+esc(ed?clean(ed.title):'')+'">'+
-    '<label>Kategori</label><input id="pf_cat" value="'+esc(ed?clean(ed.category):'')+'" placeholder="Bridal, Wisuda, dll.">'+
+    '<label>Judul *</label><select id="pf_title">'+
+      titles.map(t=>opt(t,t,t===selTitle)).join('')+opt(PF_ADD_NEW,'Tambah baru…',selTitle===PF_ADD_NEW)+'</select>'+
+    '<input id="pf_title_custom" placeholder="Judul baru *" value="'+esc(titleIsCustom?edTitle:'')+'" style="display:'+(titleIsCustom?'block':'none')+';margin-top:8px">'+
+    '<label>Kategori</label><select id="pf_cat">'+
+      cats.map(c=>opt(c,c,c===selCat)).join('')+opt(PF_ADD_NEW,'Tambah baru…',selCat===PF_ADD_NEW)+'</select>'+
+    '<input id="pf_cat_custom" placeholder="Kategori baru" value="'+esc(catIsCustom?edCat:'')+'" style="display:'+(catIsCustom?'block':'none')+';margin-top:8px">'+
     '<label>Deskripsi</label><textarea id="pf_desc">'+esc(ed?clean(ed.description):'')+'</textarea>'+
     '<label>Status</label><select id="pf_status"><option value="ACTIVE"'+(!ed||clean(ed.status)==='ACTIVE'?' selected':'')+'>Aktif</option>'+
     '<option value="INACTIVE"'+(ed&&clean(ed.status)!=='ACTIVE'?' selected':'')+'>Nonaktif</option></select>'+
     '<div style="height:14px"></div><button class="btn" id="pf_save">'+(ed?'Simpan Perubahan':'Tambah Portfolio')+'</button>'+
     (ed?'<div style="height:8px"></div><button class="btn ghost" id="pf_cancel">Batal Edit</button>':'')+'</div>'+
     '<h3>Semua Portfolio ('+list.length+')</h3>'+
-    (list.length?list.map((p,i)=>'<div class="card"><div class="flex">'+
-      imgTag(clean(p.image_url),{size:400,cls:'thumb',alt:clean(p.title)})+
-      '<div class="grow"><div class="cat">'+esc(clean(p.category))+'</div>'+
+    '<div class="meta" style="margin-bottom:10px">Ketuk item untuk melihat fotonya.</div>'+
+    (list.length?list.map((p,i)=>'<div class="card" data-show="'+i+'" style="cursor:pointer">'+
+      '<div class="cat">'+esc(clean(p.category))+'</div>'+
       '<div class="pkg-name">'+esc(clean(p.title))+'</div>'+
-      '<div class="meta">'+esc(clean(p.status)||'ACTIVE')+'</div></div></div>'+
+      '<div class="meta">'+esc(clean(p.status)||'ACTIVE')+
+      (clean(p.description)?' • '+esc(clean(p.description)):'')+'</div>'+
+      '<div class="pf-photo" id="pf_photo_'+i+'"></div>'+
       '<div class="rowbtns"><button class="btn small ghost" data-edit="'+i+'">Edit</button>'+
       '<button class="btn small danger" data-del="'+esc(p.portfolio_id)+'" data-name="'+esc(clean(p.title))+'">Hapus</button></div></div>').join('')
       :'<div class="empty">Belum ada portfolio.</div>');
   wireBack('input','hub');
+  const titleSel=$('#pf_title'), catSel=$('#pf_cat');
+  const currentTitle=()=>titleSel.value===PF_ADD_NEW
+    ? $('#pf_title_custom').value.trim() : titleSel.value;
+  const currentCat=()=>catSel.value===PF_ADD_NEW
+    ? $('#pf_cat_custom').value.trim() : catSel.value;
+  const refreshCats=keep=>{
+    const prev=keep?currentCat():'';
+    const options=pfCategoryOptions(list,currentTitle());
+    catSel.innerHTML=options.map(c=>opt(c,c,c===prev)).join('')+
+      opt(PF_ADD_NEW,'Tambah baru…',!options.includes(prev)&&!!prev||!options.length);
+    if(!options.length||(prev&&!options.includes(prev))){
+      catSel.value=PF_ADD_NEW;
+      if(prev) $('#pf_cat_custom').value=prev;
+    }
+    $('#pf_cat_custom').style.display=catSel.value===PF_ADD_NEW?'block':'none';
+  };
+  titleSel.addEventListener('change',()=>{
+    $('#pf_title_custom').style.display=titleSel.value===PF_ADD_NEW?'block':'none';
+    if(titleSel.value===PF_ADD_NEW) $('#pf_title_custom').focus();
+    refreshCats(false);
+  });
+  $('#pf_title_custom').addEventListener('input',()=>refreshCats(true));
+  catSel.addEventListener('change',()=>{
+    $('#pf_cat_custom').style.display=catSel.value===PF_ADD_NEW?'block':'none';
+    if(catSel.value===PF_ADD_NEW) $('#pf_cat_custom').focus();
+  });
+  document.querySelectorAll('[data-show]').forEach(card=>{
+    card.onclick=e=>{
+      if(e.target.closest('[data-edit],[data-del]')) return;
+      const i=Number(card.dataset.show), box=$('#pf_photo_'+i);
+      if(box.innerHTML){ box.innerHTML=''; return; }
+      box.innerHTML=imgTag(clean(list[i].image_url),{size:800,alt:clean(list[i].title),cls:''})
+        .replace('<img ','<img style="width:100%;height:220px;object-fit:cover;border-radius:13px;margin-top:10px" ');
+    };
+  });
 
   const fileInput=$('#pf_file'), status=$('#pf_status'), msg=$('#pf_msg'),
         preview=$('#pf_preview'), saveBtn=$('#pf_save');
@@ -1207,7 +1240,7 @@ async function scrPortfolioInput(){
   });
 
   saveBtn.onclick=async()=>{
-    const title=$('#pf_title').value.trim();
+    const title=currentTitle();
     if(!title){ toast('Judul wajib diisi.'); return; }
     if(state.photoBusy){ toast('Tunggu sebentar, foto masih diproses…'); return; }
     if(!ed&&!state.pendingPhoto){
@@ -1227,12 +1260,13 @@ async function scrPortfolioInput(){
         imageUrl=up.image_url;
         if(!imageUrl) throw new Error('Upload foto belum berhasil, coba lagi ya.');
       }
-      const data={title:title,category:$('#pf_cat').value.trim(),image_url:imageUrl,
+      const data={title:title,category:currentCat(),image_url:imageUrl,
         description:$('#pf_desc').value.trim(),status:$('#pf_status').value};
       if(ed){ data.portfolio_id=ed.portfolio_id; await apiPost('portfolio_update',data,true); }
       else await apiPost('portfolio_create',data,true);
       state.editingPortfolio=null; state.pendingPhoto=null;
-      toast('✅ Portfolio tersimpan.'); scrPortfolioInput();
+      state.lastPortfolio=data;
+      toast('✅ Portfolio tersimpan.'); scrPortfolioInput(); window.scrollTo(0,0);
     }catch(e){
       msg.className='msg err'; msg.textContent=e.message; window.scrollTo(0,0);
       saveBtn.disabled=false; saveBtn.textContent=ed?'Simpan Perubahan':'Tambah Portfolio';
