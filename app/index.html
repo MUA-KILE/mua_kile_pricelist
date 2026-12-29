@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MUA Kile</title>
+<meta name="description" content="MUA Kile — soft glam bridal, engagement, graduation. Lihat portfolio, paket, jadwal, dan booking.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#604D3E">
+<!-- iOS: Add to Home Screen -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="MUA Kile">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<style>
+:root{
+  --cream:#FBF6EF; --brown:#604D3E; --gold:#C6A15B; --maroon:#4A1020;
+  --ink:#3B2E25; --muted:#8A7A6B; --card:#FFFFFF; --line:#EADFCF;
+  --red:#B3402E; --green:#3E7C4F; --radius:16px;
+  --nav-h:64px;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  background:var(--cream); color:var(--ink); font-size:16px; line-height:1.45;
+}
+header{
+  position:sticky; top:0; z-index:20; background:var(--cream);
+  padding:calc(env(safe-area-inset-top) + 10px) 16px 8px;
+  display:flex; align-items:center; gap:12px; border-bottom:1px solid var(--line);
+}
+header img{width:44px;height:44px;border-radius:50%;object-fit:cover}
+header .t{font-weight:700;font-size:19px;color:var(--brown);letter-spacing:.4px}
+header .s{font-size:12px;color:var(--muted)}
+main{padding:14px 16px calc(var(--nav-h) + env(safe-area-inset-bottom) + 22px); max-width:560px; margin:0 auto}
+.screen{display:none}
+.screen.active{display:block; animation:fade .18s ease}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+h2{font-size:20px;color:var(--brown);margin:4px 0 12px}
+h3{font-size:16px;color:var(--brown);margin:18px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(96,77,62,.06)}
+.hero{border-radius:20px;overflow:hidden;position:relative;background:var(--maroon);margin-bottom:14px}
+.hero img{width:100%;height:280px;object-fit:cover;display:block;opacity:.92}
+.hero .cap{position:absolute;left:0;right:0;bottom:0;padding:26px 16px 14px;color:#FFF7EA;background:linear-gradient(transparent,rgba(40,6,16,.82))}
+.hero .cap .big{font-size:23px;font-weight:700}
+.hero .cap .small{font-size:13px;opacity:.92}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid .item{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.grid .item img{width:100%;height:150px;object-fit:cover;display:block;background:#EFE4D4}
+.grid .item .b{padding:9px 11px}
+.grid .item .ttl{font-weight:600;font-size:14px}
+.grid .item .cat{font-size:12px;color:var(--gold);font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.price{font-size:19px;font-weight:800;color:var(--brown)}
+.pkg-name{font-size:17px;font-weight:700;color:var(--ink)}
+.cat{font-size:12px;color:var(--gold);font-weight:700;text-transform:uppercase;letter-spacing:.6px;white-space:pre-line}
+.desc{white-space:pre-line;color:#5C4C3E;font-size:14px;margin-top:6px}
+.dur{font-size:13px;color:var(--muted);margin-top:6px}
+.btn{
+  display:block;width:100%;padding:14px;border:0;border-radius:14px;cursor:pointer;
+  background:var(--brown);color:#FFF7EA;font-size:16px;font-weight:700;text-align:center;
+}
+.btn:active{opacity:.85}
+.btn:disabled{opacity:.5}
+.btn.gold{background:var(--gold);color:#3B2A12}
+.btn.ghost{background:transparent;color:var(--brown);border:1.5px solid var(--gold)}
+.btn.danger{background:var(--red);color:#fff}
+.btn.small{width:auto;display:inline-block;padding:9px 14px;font-size:14px;border-radius:11px}
+.rowbtns{display:flex;gap:8px;margin-top:10px}
+.rowbtns .btn{flex:1}
+label{display:block;font-size:13px;font-weight:600;color:var(--brown);margin:12px 0 5px}
+input,select,textarea{
+  width:100%;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:#fff;
+  font-size:16px;color:var(--ink);font-family:inherit;
+}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--gold)}
+textarea{min-height:74px;resize:vertical}
+nav#bottom{
+  position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1px solid var(--line);
+  display:flex;padding-bottom:env(safe-area-inset-bottom);
+}
+nav#bottom button{
+  flex:1;background:none;border:0;padding:8px 0 7px;cursor:pointer;color:var(--muted);
+  font-size:11px;font-weight:600;font-family:inherit;
+}
+nav#bottom button .ic{display:block;font-size:21px;line-height:1.15}
+nav#bottom button.active{color:var(--brown)}
+nav#bottom button.active .ic{color:var(--gold)}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.cal-head .m{font-size:17px;font-weight:700;color:var(--brown)}
+.cal-head button{background:#fff;border:1.5px solid var(--line);border-radius:11px;width:42px;height:42px;font-size:19px;color:var(--brown);cursor:pointer}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center}
+.cal .dow{font-size:11px;font-weight:700;color:var(--muted);padding:4px 0}
+.cal .day{padding:11px 0;border-radius:11px;background:#fff;border:1px solid var(--line);font-weight:600;font-size:14px}
+.cal .day.empty{background:transparent;border:0}
+.cal .day.booked{background:#F7E3DE;color:var(--red);border-color:#EBC9C1}
+.cal .day.avail{background:#E7F1E9;color:var(--green);border-color:#CBE0D0}
+.cal .day.past{background:#F1EAE0;color:#B4A48F}
+.cal .day.today{outline:2px solid var(--gold);outline-offset:-2px}
+.legend{display:flex;gap:16px;font-size:12.5px;color:var(--muted);margin-top:12px;flex-wrap:wrap}
+.dot{display:inline-block;width:11px;height:11px;border-radius:4px;margin-right:5px;vertical-align:-1px}
+.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+.stat .v{font-size:20px;font-weight:800;color:var(--brown);word-break:break-word}
+.stat .k{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px;margin-top:2px}
+.stat.goldcard{background:linear-gradient(135deg,var(--maroon),#6E1B30);border:0}
+.stat.goldcard .v{color:#F3D9B8}.stat.goldcard .k{color:#D9B98F}
+.listitem{cursor:pointer}
+.listitem:active{background:#FBF3E6}
+.meta{font-size:13px;color:var(--muted)}
+.badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11.5px;font-weight:700;background:#F3E9DC;color:var(--brown)}
+.badge.pending{background:#FBF0D3;color:#8A6D1F}
+.badge.confirmed{background:#E7F1E9;color:var(--green)}
+.badge.cancelled{background:#F7E3DE;color:var(--red)}
+.badge.completed{background:#E4EAF6;color:#3C5A96}
+.msg{padding:12px 14px;border-radius:13px;margin-bottom:12px;font-size:14.5px;display:none;white-space:pre-line}
+.msg.err{display:block;background:#F9E7E2;color:#8C3120;border:1px solid #EBC9C1}
+.msg.ok{display:block;background:#E7F1E9;color:#2C5B3A;border:1px solid #CBE0D0}
+.loading{text-align:center;color:var(--muted);padding:26px 0;font-size:15px}
+.spinner{width:30px;height:30px;border:3.5px solid var(--line);border-top-color:var(--gold);border-radius:50%;margin:0 auto 10px;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.empty{text-align:center;color:var(--muted);padding:22px 10px;font-size:14.5px}
+.hub{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hub button{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px 10px;cursor:pointer;font-family:inherit}
+.hub button .ic{font-size:26px;display:block;margin-bottom:6px}
+.hub button .lb{font-weight:700;color:var(--brown);font-size:14.5px}
+.backbtn{background:none;border:0;color:var(--brown);font-size:15px;font-weight:700;cursor:pointer;padding:4px 0 10px;font-family:inherit}
+.kv{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-bottom:1px dashed var(--line);font-size:14.5px}
+.kv:last-child{border-bottom:0}
+.kv .k{color:var(--muted)}
+.kv .v{font-weight:600;text-align:right;word-break:break-word}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tabs button{flex:1;padding:11px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-weight:700;color:var(--muted);cursor:pointer;font-family:inherit;font-size:14.5px}
+.tabs button.active{background:var(--brown);color:#FFF7EA;border-color:var(--brown)}
+.thumb{width:64px;height:64px;border-radius:12px;object-fit:cover;background:#EFE4D4;flex:none}
+.flex{display:flex;gap:12px;align-items:center}
+.grow{flex:1;min-width:0}
+#toast{
+  position:fixed;left:16px;right:16px;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 14px);z-index:60;
+  background:var(--brown);color:#FFF7EA;padding:14px 16px;border-radius:14px;font-size:15px;text-align:center;
+  opacity:0;pointer-events:none;transition:opacity .25s;max-width:528px;margin:0 auto;white-space:pre-line;
+}
+#toast.show{opacity:1}
+.install-tip{background:#FFF4DE;border:1px solid #EBD9AC;color:#6B5518;border-radius:14px;padding:12px 14px;font-size:13.5px;margin-bottom:12px;display:none}
+</style>
+</head>
+<body>
+<header>
+  <img src="icons/logo.png" alt="Logo MUA Kile">
+  <div>
+    <div class="t">MUA KILE</div>
+    <div class="s">Soft Glam • Cimahi – Bandung – KBB</div>
+  </div>
+</header>
+<main id="main"></main>
+<div id="toast"></div>
+<nav id="bottom"></nav>
+<script>
+'use strict';
+const API = 'https://script.google.com/macros/s/AKfycbwiQHgq4HIKhxhjZj8uJwtcKTghoKSMEFCAwdC4AYFP1adbGhlSMR9tYa2pAFooUfOTyw/exec';
+const $ = (s, el) => (el || document).querySelector(s);
+const main = $('#main');
+
+const state = {
+  tab: 'beranda',
+  packages: null,
+  portfolio: null,
+  calYear: null, calMonth: null,
+  token: localStorage.getItem('mk_token') || '',
+  user: JSON.parse(localStorage.getItem('mk_user') || 'null'),
+  adminView: 'summary', // summary|hub|packages|blocks|portfolio|finance|bookingDetail
+  financeTab: 'in',
+  editingPackage: null,
+  editingPortfolio: null,
+  detailBookingId: null
+};
+
+/* ---------- util ---------- */
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function rp(v){v=Number(v)||0;const n=Math.abs(v).toLocaleString('id-ID');return (v<0?'-Rp':'Rp')+n;}
+function rpPkg(v){v=Number(v)||0;return v>0?rp(v):'Hubungi admin';}
+const MONTHS=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+function fmtDate(iso){
+  const m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if(!m) return String(iso||'-');
+  return Number(m[3])+' '+MONTHS[Number(m[2])-1]+' '+m[1];
+}
+function todayKey(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+let toastTimer=null;
+function toast(text){
+  const t=$('#toast'); t.textContent=text; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),3400);
+}
+function loadingHtml(){return '<div class="loading"><div class="spinner"></div>Memuat…</div>';}
+function errHtml(msg, retryId){
+  return '<div class="msg err">'+esc(msg)+'</div>'+(retryId?'<button class="btn ghost" id="'+retryId+'">Coba Lagi</button>':'');
+}
+function clean(v){return v==null||v==='null'?'':String(v);}
+
+/* ---------- API ----------
+   GET sederhana. POST memakai Content-Type text/plain supaya tidak
+   memicu CORS preflight; Api.gs membaca body JSON apa pun
+   content-type-nya. fetch mengikuti redirect 302 Apps Script. */
+async function apiGet(query){
+  const res = await fetch(API+'?'+query, {method:'GET', redirect:'follow'});
+  const json = await res.json();
+  if(!json || json.success===false) throw new Error((json&&json.message)||'Data belum dapat dimuat.');
+  return json;
+}
+async function apiPost(action, data, withToken){
+  const body = {action:action, data:data||{}};
+  if(withToken) body.token = state.token;
+  const res = await fetch(API, {
+    method:'POST', redirect:'follow',
+    headers:{'Content-Type':'text/plain;charset=utf-8'},
+    body: JSON.stringify(body)
+  });
+  const json = await res.json();
+  if(!json || json.success===false){
+    const msg=(json&&json.message)||'Permintaan belum dapat diproses.';
+    if(withToken && /sesi|login|token/i.test(msg)) sessionExpired();
+    throw new Error(msg);
+  }
+  return json;
+}
+function sessionExpired(){
+  state.token=''; state.user=null;
+  localStorage.removeItem('mk_token'); localStorage.removeItem('mk_user');
+  toast('Sesi login berakhir, silakan login lagi.');
+  if(state.tab==='summary') render();
+}
+
+/* ---------- navigasi ---------- */
+const TABS=[
+  {id:'beranda', ic:'🏠', lb:'Beranda'},
+  {id:'paket', ic:'💄', lb:'Paket'},
+  {id:'jadwal', ic:'📅', lb:'Jadwal'},
+  {id:'input', ic:'📝', lb:'Input'},
+  {id:'summary', ic:'📊', lb:'Summary'}
+];
+function renderNav(){
+  $('#bottom').innerHTML = TABS.map(t=>
+    '<button data-tab="'+t.id+'" class="'+(state.tab===t.id?'active':'')+'"><span class="ic">'+t.ic+'</span>'+t.lb+'</button>'
+  ).join('');
+  document.querySelectorAll('#bottom button').forEach(b=>{
+    b.onclick=()=>{ state.tab=b.dataset.tab; if(state.tab==='summary') state.adminView = state.token?'summary':'summary'; render(); window.scrollTo(0,0); };
+  });
+}
+function goTab(tab){ state.tab=tab; render(); window.scrollTo(0,0); }
+function render(){
+  renderNav();
+  ({beranda:scrBeranda, paket:scrPaket, jadwal:scrJadwal, input:scrInput, summary:scrSummary}[state.tab]||scrBeranda)();
+}
+
+/* ---------- Beranda ---------- */
+async function scrBeranda(){
+  const iosTip = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.navigator.standalone
+    ? '<div class="install-tip" style="display:block">📲 Pasang di iPhone: tap tombol <b>Bagikan</b> di Safari, lalu <b>Tambahkan ke Layar Utama</b>.</div>' : '';
+  main.innerHTML = iosTip + loadingHtml();
+  try{
+    const [home, pf] = await Promise.all([
+      apiGet('api=home').catch(()=>({photos:[]})),
+      apiGet('api=portfolio')
+    ]);
+    state.portfolio = pf.portfolio||[];
+    const hero = (home.photos&&home.photos[0]&&home.photos[0].image_url) ||
+                 (state.portfolio[0]&&state.portfolio[0].image_url) || 'icons/logo.png';
+    main.innerHTML = iosTip +
+      '<div class="hero"><img src="'+esc(hero)+'" alt="MUA Kile"><div class="cap">'+
+      '<div class="big">Soft Glam Makeup</div>'+
+      '<div class="small">Bridal • Engagement • Graduation • Party — home service Cimahi, Bandung &amp; KBB</div></div></div>'+
+      '<button class="btn gold" id="ctaBooking">Booking Sekarang</button>'+
+      '<h3>Portfolio</h3>' +
+      (state.portfolio.length
+        ? '<div class="grid">'+state.portfolio.map(p=>
+            '<div class="item"><img loading="lazy" src="'+esc(p.image_url)+'" alt="'+esc(p.title)+'"><div class="b">'+
+            '<div class="cat">'+esc(p.category)+'</div><div class="ttl">'+esc(p.title)+'</div>'+
+            (p.description?'<div class="meta">'+esc(p.description)+'</div>':'')+'</div></div>').join('')+'</div>'
+        : '<div class="empty">Foto portfolio belum tersedia.</div>');
+    $('#ctaBooking').onclick=()=>goTab('input');
+  }catch(e){
+    main.innerHTML = iosTip + errHtml('Gagal memuat beranda. Periksa koneksi internetmu.','retry');
+    const r=$('#retry'); if(r) r.onclick=scrBeranda;
+  }
+}
+
+/* ---------- Paket ---------- */
+async function loadPackages(force){
+  if(state.packages && !force) return state.packages;
+  const json = await apiGet('api=packages');
+  state.packages = json.packages||[];
+  return state.packages;
+}
+async function scrPaket(){
+  main.innerHTML = '<h2>Paket Makeup</h2>'+loadingHtml();
+  try{
+    const pkgs = await loadPackages();
+    main.innerHTML = '<h2>Paket Makeup</h2>' + (pkgs.length ? pkgs.map(p=>
+      '<div class="card"><div class="cat">'+esc(p.category)+'</div>'+
+      '<div class="pkg-name">'+esc(p.package_name)+'</div>'+
+      '<div class="price">'+rpPkg(p.price)+'</div>'+
+      (p.description?'<div class="desc">'+esc(p.description)+'</div>':'')+
+      (p.duration?'<div class="dur">⏱ '+esc(p.duration)+' menit</div>':'')+
+      '<div class="rowbtns"><button class="btn small gold" data-book="'+esc(p.package_id)+'">Booking Paket Ini</button></div></div>'
+    ).join('') : '<div class="empty">Informasi paket belum tersedia.</div>');
+    document.querySelectorAll('[data-book]').forEach(b=>{
+      b.onclick=()=>{ sessionStorage.setItem('mk_pkg', b.dataset.book); goTab('input'); };
+    });
+  }catch(e){
+    main.innerHTML='<h2>Paket Makeup</h2>'+errHtml('Gagal memuat paket. Periksa koneksi internetmu.','retry');
+    const r=$('#retry'); if(r) r.onclick=scrPaket;
+  }
+}
+
+/* ---------- Jadwal ---------- */
+async function scrJadwal(){
+  const now=new Date();
+  if(!state.calYear){ state.calYear=now.getFullYear(); state.calMonth=now.getMonth()+1; }
+  const y=state.calYear, m=state.calMonth;
+  main.innerHTML='<h2>Jadwal Ketersediaan</h2>'+loadingHtml();
+  let booked=new Set();
+  try{
+    const json=await apiGet('api=calendar&year='+y+'&month='+m);
+    booked=new Set(json.bookedDates||[]);
+  }catch(e){
+    main.innerHTML='<h2>Jadwal Ketersediaan</h2>'+errHtml('Gagal memuat jadwal. Periksa koneksi internetmu.','retry');
+    const r=$('#retry'); if(r) r.onclick=scrJadwal;
+    return;
+  }
+  if(state.tab!=='jadwal'||state.calYear!==y||state.calMonth!==m) return;
+  const first=new Date(y,m-1,1), days=new Date(y,m,0).getDate();
+  const startDow=(first.getDay()+6)%7; // Senin dulu
+  const tk=todayKey();
+  let cells=['Sen','Sel','Rab','Kam','Jum','Sab','Min'].map(d=>'<div class="dow">'+d+'</div>').join('');
+  for(let i=0;i<startDow;i++) cells+='<div class="day empty"></div>';
+  for(let d=1;d<=days;d++){
+    const key=y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+    const cls = key<tk ? 'past' : (booked.has(key)?'booked':'avail');
+    cells+='<div class="day '+cls+(key===tk?' today':'')+'">'+d+'</div>';
+  }
+  main.innerHTML='<h2>Jadwal Ketersediaan</h2><div class="card">'+
+    '<div class="cal-head"><button id="prevM">‹</button><div class="m">'+MONTHS[m-1]+' '+y+'</div><button id="nextM">›</button></div>'+
+    '<div class="cal">'+cells+'</div>'+
+    '<div class="legend"><span><span class="dot" style="background:#E7F1E9;border:1px solid #CBE0D0"></span>Tersedia</span>'+
+    '<span><span class="dot" style="background:#F7E3DE;border:1px solid #EBC9C1"></span>Booked / libur</span>'+
+    '<span><span class="dot" style="background:#F1EAE0"></span>Lewat</span></div></div>'+
+    '<button class="btn gold" id="ctaBooking">Booking Tanggal Tersedia</button>';
+  $('#prevM').onclick=()=>{ state.calMonth--; if(state.calMonth<1){state.calMonth=12;state.calYear--;} scrJadwal(); };
+  $('#nextM').onclick=()=>{ state.calMonth++; if(state.calMonth>12){state.calMonth=1;state.calYear++;} scrJadwal(); };
+  $('#ctaBooking').onclick=()=>goTab('input');
+}
+
+/* ---------- Input booking ---------- */
+async function scrInput(){
+  main.innerHTML='<h2>Input Booking</h2>'+loadingHtml();
+  let pkgs=[];
+  try{ pkgs=await loadPackages(); }catch(e){}
+  const chosen=sessionStorage.getItem('mk_pkg')||'';
+  main.innerHTML='<h2>Input Booking</h2><div class="msg" id="formMsg"></div><div class="card">'+
+    '<label>Nama *</label><input id="f_name" autocomplete="name" placeholder="Nama kamu">'+
+    '<label>Nomor WhatsApp *</label><input id="f_phone" type="tel" autocomplete="tel" placeholder="08xxxxxxxxxx">'+
+    '<label>Email (opsional)</label><input id="f_email" type="email" autocomplete="email" placeholder="email@contoh.com">'+
+    '<label>Tanggal Acara *</label><input id="f_date" type="date" min="'+todayKey()+'">'+
+    '<label>Jam Acara</label><input id="f_time" type="time">'+
+    '<label>Paket *</label><select id="f_pkg"><option value="">— Pilih paket —</option>'+
+      pkgs.map(p=>'<option value="'+esc(p.package_id)+'"'+(p.package_id===chosen?' selected':'')+'>'+esc(p.package_name)+' — '+rpPkg(p.price)+'</option>').join('')+'</select>'+
+    '<label>Lokasi Makeup</label><input id="f_loc" placeholder="Kota / alamat lokasi">'+
+    '<label>Keperluan</label><input id="f_purpose" placeholder="Akad, resepsi, wisuda, dll.">'+
+    '<label>Catatan</label><textarea id="f_notes" placeholder="Catatan tambahan (opsional)"></textarea>'+
+    '<div style="height:16px"></div><button class="btn" id="f_submit">Kirim Booking</button></div>';
+  $('#f_submit').onclick=submitBooking;
+}
+async function submitBooking(){
+  const v=id=>$('#'+id).value.trim();
+  const data={
+    client_name:v('f_name'), phone:v('f_phone'), email:v('f_email'),
+    event_date:v('f_date'), event_time:v('f_time'), package_id:v('f_pkg'),
+    makeup_location:v('f_loc'), makeup_purpose:v('f_purpose'), notes:v('f_notes')
+  };
+  const msg=$('#formMsg');
+  if(!data.client_name||!data.phone||!data.event_date||!data.package_id){
+    msg.className='msg err'; msg.textContent='Nama, nomor WhatsApp, tanggal, dan paket wajib diisi.';
+    window.scrollTo(0,0); return;
+  }
+  const btn=$('#f_submit'); btn.disabled=true; btn.textContent='Mengirim…';
+  try{
+    const json=await apiPost('booking', data, false);
+    const pkgName=($('#f_pkg').selectedOptions[0]||{}).textContent||'';
+    const hist=JSON.parse(localStorage.getItem('mk_my_bookings')||'[]');
+    hist.unshift({request_id:json.request_id||'', name:data.client_name, date:data.event_date, pkg:pkgName, sent:new Date().toISOString()});
+    localStorage.setItem('mk_my_bookings', JSON.stringify(hist.slice(0,50)));
+    sessionStorage.removeItem('mk_pkg');
+    toast('✅ Booking berhasil dikirim!'+(json.request_id?'\nNomor request: '+json.request_id:''));
+    goTab('beranda');
+  }catch(e){
+    msg.className='msg err'; msg.textContent=e.message; window.scrollTo(0,0);
+    btn.disabled=false; btn.textContent='Kirim Booking';
+  }
+}
+
+/* ---------- Summary & Admin ---------- */
+function scrSummary(){
+  if(!state.token) return scrSummaryPublic();
+  ({summary:scrAdminSummary, hub:scrAdminHub, packages:scrAdminPackages,
+    blocks:scrAdminBlocks, portfolio:scrAdminPortfolio, finance:scrAdminFinance,
+    bookingDetail:scrBookingDetail}[state.adminView]||scrAdminSummary)();
+}
+function adminHead(title, backView){
+  return '<button class="backbtn" id="backBtn">‹ '+(backView==='hub'?'Menu Admin':'Summary')+'</button><h2>'+esc(title)+'</h2>';
+}
+function wireBack(backView){
+  const b=$('#backBtn'); if(b) b.onclick=()=>{ state.adminView=backView||'summary'; render(); window.scrollTo(0,0); };
+}
+
+async function scrSummaryPublic(){
+  const mine=JSON.parse(localStorage.getItem('mk_my_bookings')||'[]');
+  main.innerHTML='<h2>Summary</h2>'+loadingHtml();
+  let pkgCount='–', bookedCount='–';
+  try{
+    const now=new Date();
+    const [pkgs, cal]=await Promise.all([
+      loadPackages(),
+      apiGet('api=calendar&year='+now.getFullYear()+'&month='+(now.getMonth()+1)).catch(()=>({bookedDates:[]}))
+    ]);
+    pkgCount=pkgs.length; bookedCount=(cal.bookedDates||[]).length;
+  }catch(e){}
+  main.innerHTML='<h2>Summary</h2>'+
+    '<div class="statgrid">'+
+    '<div class="stat"><div class="v">'+pkgCount+'</div><div class="k">Paket Tersedia</div></div>'+
+    '<div class="stat"><div class="v">'+bookedCount+'</div><div class="k">Tanggal Booked Bulan Ini</div></div>'+
+    '<div class="stat"><div class="v">'+mine.length+'</div><div class="k">Booking Terkirim dari HP Ini</div></div>'+
+    '</div>'+
+    '<h3>Booking Saya</h3>'+
+    (mine.length? mine.map(b=>'<div class="card"><div class="pkg-name">'+esc(b.name)+'</div>'+
+      '<div class="meta">'+esc(b.pkg)+' • '+fmtDate(b.date)+'</div>'+
+      (b.request_id?'<div class="meta">Request: '+esc(b.request_id)+'</div>':'')+'</div>').join('')
+      : '<div class="empty">Belum ada booking terkirim dari HP ini.<br>Buat booking lewat menu Input ya.</div>')+
+    '<h3>Admin</h3><div class="card">'+
+    '<label>Username</label><input id="l_user" autocomplete="username" autocapitalize="none">'+
+    '<label>Password</label><input id="l_pass" type="password" autocomplete="current-password">'+
+    '<div style="height:14px"></div><button class="btn" id="l_btn">Login Admin</button></div>';
+  $('#l_btn').onclick=doLogin;
+  $('#l_pass').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
+}
+async function doLogin(){
+  const username=$('#l_user').value.trim(), password=$('#l_pass').value;
+  if(!username||!password){ toast('Isi username dan password dulu ya.'); return; }
+  const btn=$('#l_btn'); btn.disabled=true; btn.textContent='Memproses…';
+  try{
+    const json=await apiPost('login',{username:username,password:password},false);
+    if(!json.token) throw new Error(json.message||'Login gagal.');
+    state.token=json.token; state.user=json.user||{};
+    localStorage.setItem('mk_token',state.token);
+    localStorage.setItem('mk_user',JSON.stringify(state.user));
+    state.adminView='summary';
+    toast('Selamat datang, '+((state.user&&state.user.fullName)||'Admin')+'!');
+    render();
+  }catch(e){
+    toast('❌ '+e.message);
+    btn.disabled=false; btn.textContent='Login Admin';
+  }
+}
+async function doLogout(){
+  try{ await apiPost('logout',{},true); }catch(e){}
+  state.token=''; state.user=null;
+  localStorage.removeItem('mk_token'); localStorage.removeItem('mk_user');
+  toast('Sudah logout.');
+  render();
+}
+
+async function scrAdminSummary(){
+  main.innerHTML='<h2>Summary Admin</h2>'+loadingHtml();
+  let s, bookings;
+  try{
+    const [sj, bj]=await Promise.all([
+      apiPost('summary',{period:'all'},true),
+      apiPost('bookings_list',{},true)
+    ]);
+    s=sj.data||{}; bookings=bj.data||[];
+  }catch(e){
+    if(!state.token) return;
+    main.innerHTML='<h2>Summary Admin</h2>'+errHtml(e.message,'retry');
+    const r=$('#retry'); if(r) r.onclick=scrAdminSummary;
+    return;
+  }
+  const counts=s.bookings||{};
+  main.innerHTML='<h2>Summary Admin</h2>'+
+    '<div class="meta" style="margin-bottom:10px">Halo, '+esc((state.user&&state.user.fullName)||'Admin')+'</div>'+
+    '<div class="statgrid">'+
+    '<div class="stat"><div class="v">'+(s.total_booking||0)+'</div><div class="k">Total Booking</div></div>'+
+    '<div class="stat goldcard"><div class="v">'+rp(s.laba)+'</div><div class="k">Laba</div></div>'+
+    '<div class="stat"><div class="v">'+rp(s.total_pendapatan)+'</div><div class="k">Pendapatan</div></div>'+
+    '<div class="stat"><div class="v">'+rp(s.total_pengeluaran)+'</div><div class="k">Pengeluaran</div></div>'+
+    '</div>'+
+    '<div class="meta" style="margin:10px 2px">Pending '+(counts.pending||0)+' • Confirmed '+(counts.confirmed||0)+
+    ' • Selesai '+(counts.completed||0)+' • Batal '+(counts.cancelled||0)+'</div>'+
+    '<button class="btn gold" id="hubBtn">Menu Input Admin</button>'+
+    '<h3>Daftar Booking</h3>'+
+    (bookings.length? bookings.map(b=>{
+      const st=clean(b.status).toUpperCase();
+      return '<div class="card listitem" data-bid="'+esc(b.booking_id)+'">'+
+        '<div class="flex"><div class="grow"><div class="pkg-name">'+esc(clean(b.client_name)||'-')+'</div>'+
+        '<div class="meta">'+esc(clean(b.package_name_snapshot)||clean(b.package_name)||'-')+' • '+fmtDate(clean(b.event_date))+
+        (clean(b.event_time)?' • '+esc(clean(b.event_time)):'')+'</div></div>'+
+        '<span class="badge '+st.toLowerCase()+'">'+esc(st||'-')+'</span></div></div>';
+    }).join('') : '<div class="empty">Belum ada booking.</div>')+
+    '<div style="height:8px"></div><button class="btn ghost" id="logoutBtn">Logout</button>';
+  $('#hubBtn').onclick=()=>{ state.adminView='hub'; render(); window.scrollTo(0,0); };
+  $('#logoutBtn').onclick=doLogout;
+  document.querySelectorAll('[data-bid]').forEach(el=>{
+    el.onclick=()=>{ state.detailBookingId=el.dataset.bid; state.adminView='bookingDetail'; render(); window.scrollTo(0,0); };
+  });
+}
+
+async function scrBookingDetail(){
+  main.innerHTML=adminHead('Detail Booking')+loadingHtml(); wireBack('summary');
+  try{
+    const json=await apiPost('booking_detail',{booking_id:state.detailBookingId},true);
+    const d=json.data||{}, b=d.booking||{}, p=d.payment||{};
+    const row=(k,v)=>'<div class="kv"><span class="k">'+k+'</span><span class="v">'+esc(v===''||v==null?'-':v)+'</span></div>';
+    main.innerHTML=adminHead('Detail Booking')+
+      '<div class="card">'+
+      row('Klien',clean(b.client_name))+row('WhatsApp',clean(b.phone))+row('Email',clean(b.email))+
+      row('Tanggal',fmtDate(clean(b.event_date)))+row('Jam',clean(b.event_time))+
+      row('Paket',clean(b.package_name_snapshot)||clean(b.package_name))+
+      row('Lokasi',clean(b.makeup_location))+row('Keperluan',clean(b.makeup_purpose))+
+      row('Status',clean(b.status))+row('Catatan',clean(b.notes))+'</div>'+
+      '<div class="card"><h3 style="margin-top:0">Pembayaran &amp; Laba</h3>'+
+      row('Harga',rp(p.price))+row('Terbayar',rp(p.total_paid))+row('Sisa',rp(p.remaining))+
+      row('Status Bayar',clean(p.payment_status))+
+      row('Pengeluaran Terkait',rp(d.expense_total))+
+      '<div class="kv"><span class="k">Laba</span><span class="v" style="color:var(--brown)">'+rp(d.laba)+'</span></div></div>';
+    wireBack('summary');
+  }catch(e){
+    if(!state.token) return;
+    main.innerHTML=adminHead('Detail Booking')+errHtml(e.message,'retry'); wireBack('summary');
+    const r=$('#retry'); if(r) r.onclick=scrBookingDetail;
+  }
+}
+
+function scrAdminHub(){
+  const items=[
+    ['packages','💄','Input Paket'],
+    ['blocks','🚫','Blokir Tanggal'],
+    ['portfolio','🖼️','Input Portfolio'],
+    ['finance','💰','Pemasukan & Pengeluaran']
+  ];
+  main.innerHTML=adminHead('Menu Input Admin')+
+    '<div class="hub">'+items.map(i=>'<button data-v="'+i[0]+'"><span class="ic">'+i[1]+'</span><span class="lb">'+i[2]+'</span></button>').join('')+'</div>'+
+    '<div style="height:14px"></div><button class="btn ghost" id="logoutBtn">Logout</button>';
+  wireBack('summary');
+  document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{ state.adminView=b.dataset.v; render(); window.scrollTo(0,0); });
+  $('#logoutBtn').onclick=doLogout;
+}
+
+/* ----- Admin: Paket ----- */
+async function scrAdminPackages(){
+  main.innerHTML=adminHead('Input Paket','hub')+loadingHtml(); wireBack('hub');
+  let list;
+  try{ list=(await apiPost('packages_list',{},true)).data||[]; }
+  catch(e){ if(!state.token)return;
+    main.innerHTML=adminHead('Input Paket','hub')+errHtml(e.message,'retry'); wireBack('hub');
+    const r=$('#retry'); if(r)r.onclick=scrAdminPackages; return; }
+  const ed=state.editingPackage;
+  main.innerHTML=adminHead('Input Paket','hub')+
+    '<div class="card"><h3 style="margin-top:0">'+(ed?'Edit Paket':'Tambah Paket')+'</h3>'+
+    '<label>Nama Paket *</label><input id="p_name" value="'+esc(ed?clean(ed.package_name):'')+'">'+
+    '<label>Kategori</label><input id="p_cat" value="'+esc(ed?clean(ed.category):'')+'">'+
+    '<label>Harga (Rp) *</label><input id="p_price" type="number" inputmode="numeric" value="'+esc(ed?ed.price:'')+'">'+
+    '<label>Durasi (menit)</label><input id="p_dur" value="'+esc(ed?clean(ed.duration):'')+'">'+
+    '<label>Deskripsi</label><textarea id="p_desc">'+esc(ed?clean(ed.description):'')+'</textarea>'+
+    '<label>Status</label><select id="p_status"><option value="ACTIVE"'+(!ed||clean(ed.status)==='ACTIVE'?' selected':'')+'>Aktif</option>'+
+    '<option value="INACTIVE"'+(ed&&clean(ed.status)!=='ACTIVE'?' selected':'')+'>Nonaktif</option></select>'+
+    '<div style="height:14px"></div><button class="btn" id="p_save">'+(ed?'Simpan Perubahan':'Tambah Paket')+'</button>'+
+    (ed?'<div style="height:8px"></div><button class="btn ghost" id="p_cancel">Batal Edit</button>':'')+'</div>'+
+    '<h3>Semua Paket ('+list.length+')</h3>'+
+    (list.length?list.map((p,i)=>'<div class="card"><div class="cat">'+esc(clean(p.category))+'</div>'+
+      '<div class="pkg-name">'+esc(clean(p.package_name))+'</div><div class="price">'+rpPkg(p.price)+'</div>'+
+      '<div class="meta">Status: '+esc(clean(p.status)||'ACTIVE')+(clean(p.duration)?' • '+esc(clean(p.duration))+' menit':'')+'</div>'+
+      '<div class="rowbtns"><button class="btn small ghost" data-edit="'+i+'">Edit</button>'+
+      '<button class="btn small danger" data-del="'+esc(p.package_id)+'">Hapus</button></div></div>').join('')
+      :'<div class="empty">Belum ada paket.</div>');
+  wireBack('hub');
+  $('#p_save').onclick=async()=>{
+    const data={package_name:$('#p_name').value.trim(),category:$('#p_cat').value.trim(),
+      price:Number($('#p_price').value)||0,duration:$('#p_dur').value.trim(),
+      description:$('#p_desc').value.trim(),status:$('#p_status').value};
+    if(!data.package_name||!data.price){toast('Nama paket dan harga wajib diisi.');return;}
+    const btn=$('#p_save');btn.disabled=true;
+    try{
+      if(ed){data.package_id=ed.package_id; await apiPost('packages_update',data,true);}
+      else await apiPost('packages_create',data,true);
+      state.editingPackage=null; state.packages=null;
+      toast('✅ Paket tersimpan.'); scrAdminPackages();
+    }catch(e){toast('❌ '+e.message);btn.disabled=false;}
+  };
+  const pc=$('#p_cancel'); if(pc)pc.onclick=()=>{state.editingPackage=null;scrAdminPackages();};
+  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{
+    state.editingPackage=list[Number(b.dataset.edit)]; scrAdminPackages(); window.scrollTo(0,0);
+  });
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
+    if(!confirm('Hapus paket ini?'))return;
+    try{await apiPost('packages_delete',{package_id:b.dataset.del},true);
+      state.packages=null; toast('Paket dihapus.'); scrAdminPackages();}
+    catch(e){toast('❌ '+e.message);}
+  });
+}
+
+/* ----- Admin: Blokir Tanggal ----- */
+async function scrAdminBlocks(){
+  main.innerHTML=adminHead('Blokir Tanggal','hub')+loadingHtml(); wireBack('hub');
+  let list;
+  try{ list=(await apiPost('blocks_list',{},true)).data||[]; }
+  catch(e){ if(!state.token)return;
+    main.innerHTML=adminHead('Blokir Tanggal','hub')+errHtml(e.message,'retry'); wireBack('hub');
+    const r=$('#retry'); if(r)r.onclick=scrAdminBlocks; return; }
+  main.innerHTML=adminHead('Blokir Tanggal','hub')+
+    '<div class="card"><h3 style="margin-top:0">Blokir Tanggal Baru</h3>'+
+    '<div class="meta">Tanggal yang diblokir tidak bisa menerima booking.</div>'+
+    '<label>Tanggal *</label><input id="b_date" type="date">'+
+    '<label>Alasan</label><input id="b_reason" placeholder="Acara pribadi, libur, dll.">'+
+    '<div style="height:14px"></div><button class="btn" id="b_save">Blokir Tanggal Ini</button></div>'+
+    '<h3>Tanggal Terblokir ('+list.length+')</h3>'+
+    (list.length?list.map(b=>'<div class="card"><div class="flex"><div class="grow">'+
+      '<div class="pkg-name">'+fmtDate(b.date)+'</div>'+
+      (b.reason?'<div class="meta">'+esc(b.reason)+'</div>':'')+'</div>'+
+      '<button class="btn small danger" data-del="'+esc(b.block_id)+'">Lepas</button></div></div>').join('')
+      :'<div class="empty">Tidak ada tanggal terblokir.</div>');
+  wireBack('hub');
+  $('#b_save').onclick=async()=>{
+    const date=$('#b_date').value;
+    if(!date){toast('Pilih tanggal dulu ya.');return;}
+    const btn=$('#b_save');btn.disabled=true;
+    try{await apiPost('blocks_create',{date:date,reason:$('#b_reason').value.trim()},true);
+      toast('✅ Tanggal diblokir.'); scrAdminBlocks();}
+    catch(e){toast('❌ '+e.message);btn.disabled=false;}
+  };
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
+    if(!confirm('Lepas blokir tanggal ini?'))return;
+    try{await apiPost('blocks_delete',{block_id:b.dataset.del},true);
+      toast('Blokir dilepas.'); scrAdminBlocks();}
+    catch(e){toast('❌ '+e.message);}
+  });
+}
+
+/* ----- Admin: Portfolio ----- */
+async function scrAdminPortfolio(){
+  main.innerHTML=adminHead('Input Portfolio','hub')+loadingHtml(); wireBack('hub');
+  let list;
+  try{ list=(await apiPost('portfolio_list',{},true)).data||[]; }
+  catch(e){ if(!state.token)return;
+    main.innerHTML=adminHead('Input Portfolio','hub')+errHtml(e.message,'retry'); wireBack('hub');
+    const r=$('#retry'); if(r)r.onclick=scrAdminPortfolio; return; }
+  const ed=state.editingPortfolio;
+  main.innerHTML=adminHead('Input Portfolio','hub')+
+    '<div class="card"><h3 style="margin-top:0">'+(ed?'Edit Portfolio':'Tambah Portfolio')+'</h3>'+
+    (ed&&clean(ed.image_url)?'<img src="'+esc(clean(ed.image_url))+'" style="width:100%;height:190px;object-fit:cover;border-radius:13px">':'')+
+    '<label>'+(ed?'Ganti Foto (opsional)':'Foto *')+'</label><input id="pf_file" type="file" accept="image/*">'+
+    '<label>Judul *</label><input id="pf_title" value="'+esc(ed?clean(ed.title):'')+'">'+
+    '<label>Kategori</label><input id="pf_cat" value="'+esc(ed?clean(ed.category):'')+'" placeholder="Bridal, Wisuda, dll.">'+
+    '<label>Deskripsi</label><textarea id="pf_desc">'+esc(ed?clean(ed.description):'')+'</textarea>'+
+    '<label>Status</label><select id="pf_status"><option value="ACTIVE"'+(!ed||clean(ed.status)==='ACTIVE'?' selected':'')+'>Aktif</option>'+
+    '<option value="INACTIVE"'+(ed&&clean(ed.status)!=='ACTIVE'?' selected':'')+'>Nonaktif</option></select>'+
+    '<div style="height:14px"></div><button class="btn" id="pf_save">'+(ed?'Simpan Perubahan':'Tambah Portfolio')+'</button>'+
+    (ed?'<div style="height:8px"></div><button class="btn ghost" id="pf_cancel">Batal Edit</button>':'')+'</div>'+
+    '<h3>Semua Portfolio ('+list.length+')</h3>'+
+    (list.length?list.map((p,i)=>'<div class="card"><div class="flex">'+
+      '<img class="thumb" src="'+esc(clean(p.image_url))+'" alt="">'+
+      '<div class="grow"><div class="cat">'+esc(clean(p.category))+'</div>'+
+      '<div class="pkg-name">'+esc(clean(p.title))+'</div>'+
+      '<div class="meta">'+esc(clean(p.status)||'ACTIVE')+'</div></div></div>'+
+      '<div class="rowbtns"><button class="btn small ghost" data-edit="'+i+'">Edit</button>'+
+      '<button class="btn small danger" data-del="'+esc(p.portfolio_id)+'">Hapus</button></div></div>').join('')
+      :'<div class="empty">Belum ada portfolio.</div>');
+  wireBack('hub');
+  $('#pf_save').onclick=async()=>{
+    const title=$('#pf_title').value.trim();
+    const file=$('#pf_file').files[0];
+    if(!title){toast('Judul wajib diisi.');return;}
+    if(!ed&&!file){toast('Pilih foto dulu ya.');return;}
+    const btn=$('#pf_save');btn.disabled=true;btn.textContent='Mengunggah…';
+    try{
+      let imageUrl=ed?clean(ed.image_url):'';
+      if(file){
+        const base64=await fileToBase64(file);
+        const up=await apiPost('portfolio_upload_image',
+          {base64:base64,filename:file.name,mime_type:file.type||'image/jpeg'},true);
+        imageUrl=up.image_url;
+      }
+      const data={title:title,category:$('#pf_cat').value.trim(),image_url:imageUrl,
+        description:$('#pf_desc').value.trim(),status:$('#pf_status').value};
+      if(ed){data.portfolio_id=ed.portfolio_id; await apiPost('portfolio_update',data,true);}
+      else await apiPost('portfolio_create',data,true);
+      state.editingPortfolio=null; state.portfolio=null;
+      toast('✅ Portfolio tersimpan.'); scrAdminPortfolio();
+    }catch(e){toast('❌ '+e.message);btn.disabled=false;btn.textContent=ed?'Simpan Perubahan':'Tambah Portfolio';}
+  };
+  const pc=$('#pf_cancel'); if(pc)pc.onclick=()=>{state.editingPortfolio=null;scrAdminPortfolio();};
+  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{
+    state.editingPortfolio=list[Number(b.dataset.edit)]; scrAdminPortfolio(); window.scrollTo(0,0);
+  });
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
+    if(!confirm('Hapus portfolio ini?'))return;
+    try{await apiPost('portfolio_delete',{portfolio_id:b.dataset.del},true);
+      state.portfolio=null; toast('Portfolio dihapus.'); scrAdminPortfolio();}
+    catch(e){toast('❌ '+e.message);}
+  });
+}
+function fileToBase64(file){
+  return new Promise((resolve,reject)=>{
+    const img=new Image();
+    const url=URL.createObjectURL(file);
+    img.onload=()=>{
+      try{
+        const max=1600;
+        let w=img.naturalWidth,h=img.naturalHeight;
+        if(Math.max(w,h)>max){const s=max/Math.max(w,h);w=Math.round(w*s);h=Math.round(h*s);}
+        const c=document.createElement('canvas');c.width=w;c.height=h;
+        c.getContext('2d').drawImage(img,0,0,w,h);
+        URL.revokeObjectURL(url);
+        c.toBlob(blob=>{
+          const r=new FileReader();
+          r.onload=()=>resolve(String(r.result).split(',')[1]||'');
+          r.onerror=reject; r.readAsDataURL(blob);
+        },'image/jpeg',0.85);
+      }catch(e){reject(e);}
+    };
+    img.onerror=()=>{
+      // Format yang tidak bisa digambar (mis. HEIC): kirim apa adanya.
+      URL.revokeObjectURL(url);
+      const r=new FileReader();
+      r.onload=()=>resolve(String(r.result).split(',')[1]||'');
+      r.onerror=reject; r.readAsDataURL(file);
+    };
+    img.src=url;
+  });
+}
+
+/* ----- Admin: Pemasukan & Pengeluaran ----- */
+async function scrAdminFinance(){
+  const isIn=state.financeTab==='in';
+  main.innerHTML=adminHead('Pemasukan & Pengeluaran','hub')+loadingHtml(); wireBack('hub');
+  let list;
+  try{ list=(await apiPost(isIn?'transactions_list':'expenses_list',{},true)).data||[]; }
+  catch(e){ if(!state.token)return;
+    main.innerHTML=adminHead('Pemasukan & Pengeluaran','hub')+errHtml(e.message,'retry'); wireBack('hub');
+    const r=$('#retry'); if(r)r.onclick=scrAdminFinance; return; }
+  if(isIn) list=list.filter(t=>clean(t.transaction_type).toUpperCase()!=='EXPENSE');
+  main.innerHTML=adminHead('Pemasukan & Pengeluaran','hub')+
+    '<div class="tabs"><button id="tabIn" class="'+(isIn?'active':'')+'">Pemasukan</button>'+
+    '<button id="tabOut" class="'+(!isIn?'active':'')+'">Pengeluaran</button></div>'+
+    '<div class="card"><h3 style="margin-top:0">Input '+(isIn?'Pemasukan':'Pengeluaran')+'</h3>'+
+    '<label>Tanggal *</label><input id="fn_date" type="date" value="'+todayKey()+'">'+
+    '<label>Kategori</label><input id="fn_cat" placeholder="'+(isIn?'Booking, Lainnya, dll.':'Transport, Produk, dll.')+'">'+
+    '<label>Deskripsi *</label><input id="fn_desc" placeholder="Keterangan">'+
+    '<label>Nominal (Rp) *</label><input id="fn_amount" type="number" inputmode="numeric" placeholder="0">'+
+    '<label>Metode</label><select id="fn_method"><option>TRANSFER</option><option>CASH</option><option>QRIS</option><option>LAINNYA</option></select>'+
+    '<label>Catatan</label><input id="fn_notes">'+
+    '<div style="height:14px"></div><button class="btn" id="fn_save">Simpan '+(isIn?'Pemasukan':'Pengeluaran')+'</button></div>'+
+    '<h3>Terbaru ('+list.length+')</h3>'+
+    (list.length?list.slice(0,50).map(t=>{
+      const id=isIn?t.transaction_id:t.expense_id;
+      const fromBooking=isIn&&clean(t.booking_id);
+      return '<div class="card"><div class="flex"><div class="grow">'+
+        '<div class="pkg-name">'+esc(clean(t.description)||'-')+'</div>'+
+        '<div class="meta">'+fmtDate(clean(t.transaction_date))+
+        (clean(t.category)?' • '+esc(clean(t.category)):'')+
+        (clean(t.payment_method)?' • '+esc(clean(t.payment_method)):'')+
+        (fromBooking?' • dari booking':'')+'</div></div>'+
+        '<div style="text-align:right"><div class="price" style="font-size:16px;color:'+(isIn?'var(--green)':'var(--red)')+'">'+
+        (isIn?'+':'−')+rp(t.amount)+'</div>'+
+        (fromBooking?'':'<button class="btn small danger" data-del="'+esc(id)+'" style="margin-top:6px">Hapus</button>')+
+        '</div></div></div>';
+    }).join(''):'<div class="empty">Belum ada data.</div>');
+  wireBack('hub');
+  $('#tabIn').onclick=()=>{state.financeTab='in';scrAdminFinance();};
+  $('#tabOut').onclick=()=>{state.financeTab='out';scrAdminFinance();};
+  $('#fn_save').onclick=async()=>{
+    const data={transaction_date:$('#fn_date').value,category:$('#fn_cat').value.trim(),
+      description:$('#fn_desc').value.trim(),amount:Number($('#fn_amount').value)||0,
+      payment_method:$('#fn_method').value,notes:$('#fn_notes').value.trim()};
+    if(!data.transaction_date||!data.description||!data.amount){
+      toast('Tanggal, deskripsi, dan nominal wajib diisi.');return;}
+    const btn=$('#fn_save');btn.disabled=true;
+    try{
+      if(isIn) await apiPost('transactions_create',data,true);
+      else await apiPost('expenses_create',Object.assign({type:'OPERASIONAL'},data),true);
+      toast('✅ Tersimpan.'); scrAdminFinance();
+    }catch(e){toast('❌ '+e.message);btn.disabled=false;}
+  };
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
+    if(!confirm('Hapus data ini?'))return;
+    try{
+      if(isIn) await apiPost('transactions_delete',{transaction_id:b.dataset.del},true);
+      else await apiPost('expenses_delete',{expense_id:b.dataset.del},true);
+      toast('Data dihapus.'); scrAdminFinance();
+    }catch(e){toast('❌ '+e.message);}
+  });
+}
+
+/* ---------- mulai ---------- */
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+render();
+</script>
+</body>
+</html>
