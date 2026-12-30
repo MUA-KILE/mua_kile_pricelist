@@ -159,7 +159,8 @@ footer h2{color:#fff;font-size:2.3rem}
         </select></div>
       <div><label>Jumlah Tamu</label>
         <select id="rsvpCount"><option>1 orang</option><option>2 orang</option><option>3 orang</option><option>4 orang</option></select></div>
-      <button class="btn rose" type="submit">Kirim via WhatsApp</button>
+      <button class="btn rose" type="submit">Kirim RSVP</button>
+      <button class="btn ghost" type="button" id="rsvpWa">Kirim via WhatsApp</button>
     </form>
   </section>
 
@@ -223,109 +224,142 @@ const CONFIG = {
 /* ==================== akhir CONFIG ==================== */
 
 const $ = id => document.getElementById(id);
-const first = n => n.trim().split(/\s+/)[0];
-const initial = n => first(n).charAt(0).toUpperCase();
-
-document.title = "Undangan " + first(CONFIG.groom.name) + " & " + first(CONFIG.bride.name);
-$("coverGroom").textContent = first(CONFIG.groom.name);
-$("coverBride").textContent = first(CONFIG.bride.name);
-$("coverInitials").textContent = initial(CONFIG.groom.name) + " & " + initial(CONFIG.bride.name);
-const wd = new Date(CONFIG.weddingDateISO);
-$("coverDate").textContent = wd.toLocaleDateString("id-ID",{day:"2-digit",month:"2-digit",year:"numeric"}).replaceAll("/"," . ");
+const API_URL = "https://script.google.com/macros/s/AKfycbwiQHgq4HIKhxhjZj8uJwtcKTghoKSMEFCAwdC4AYFP1adbGhlSMR9tYa2pAFooUfOTyw/exec";
+const first = n => String(n||"").trim().split(/\s+/)[0] || "";
+const initial = n => (first(n).charAt(0) || "?").toUpperCase();
+const esc = v => String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;")
+  .replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let CFG = JSON.parse(JSON.stringify(CONFIG));
+let wd = new Date(CFG.weddingDateISO);
 const to = new URLSearchParams(location.search).get("to");
 if (to) { $("guestName").textContent = to; $("rsvpName").value = to; $("wishName").value = to; }
 
-function setPerson(prefix, p){
-  $(prefix+"Name").textContent = p.name;
-  $(prefix+"Parents").textContent = p.parents;
-  const av = $(prefix+"Avatar");
-  if (p.photo) av.innerHTML = '<img src="'+p.photo+'" alt="'+p.name+'">';
-  else av.textContent = initial(p.name);
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),2600); }
+
+function render(){
+  document.title = "Undangan " + first(CFG.groom.name) + " & " + first(CFG.bride.name);
+  $("coverGroom").textContent = first(CFG.groom.name);
+  $("coverBride").textContent = first(CFG.bride.name);
+  $("coverInitials").textContent = initial(CFG.groom.name) + " & " + initial(CFG.bride.name);
+  wd = new Date(CFG.weddingDateISO);
+  if (!isNaN(wd)) $("coverDate").textContent =
+    wd.toLocaleDateString("id-ID",{day:"2-digit",month:"2-digit",year:"numeric"}).replaceAll("/"," . ");
+  [["groom",CFG.groom],["bride",CFG.bride]].forEach(([prefix,p])=>{
+    $(prefix+"Name").textContent = p.name;
+    $(prefix+"Parents").textContent = p.parents;
+    const av = $(prefix+"Avatar");
+    if (p.photo) av.innerHTML = '<img src="'+esc(p.photo)+'" alt="'+esc(p.name)+'">';
+    else av.textContent = initial(p.name);
+  });
+  $("footNames").textContent = first(CFG.groom.name) + " & " + first(CFG.bride.name);
+  $("events").innerHTML = (CFG.events||[]).map(e =>
+    '<div class="card event"><p class="eyebrow">'+esc(e.title)+'</p>'+
+    '<p class="date">'+esc(e.date)+'</p><p>'+esc(e.time)+'</p>'+
+    '<h3 style="margin-top:14px">'+esc(e.place)+'</h3><p>'+esc(e.address)+'</p>'+
+    (e.maps ? '<a class="btn" target="_blank" rel="noopener" href="'+esc(e.maps)+'">Lihat Lokasi</a>' : '')+'</div>'
+  ).join("");
+  const gal = (CFG.gallery && CFG.gallery.length) ? CFG.gallery : CONFIG.gallery;
+  $("gallery").innerHTML = gal.map((src,i) =>
+    src ? '<figure><img src="'+esc(src)+'" alt="Foto '+(i+1)+'" loading="lazy"></figure>'
+        : '<figure>'+esc(initial(CFG.groom.name))+' &amp; '+esc(initial(CFG.bride.name))+'</figure>'
+  ).join("");
+  $("banks").innerHTML = (CFG.banks||[]).map(b =>
+    '<div class="card bank"><p class="eyebrow">'+esc(b.bank)+'</p>'+
+    '<p class="num">'+esc(b.number)+'</p><p style="color:var(--muted)">'+esc(b.holder)+'</p>'+
+    '<button class="btn ghost" style="margin-top:14px" data-copy="'+esc(b.number)+'">Salin Nomor</button></div>'
+  ).join("");
 }
-setPerson("groom", CONFIG.groom); setPerson("bride", CONFIG.bride);
-$("footNames").textContent = first(CONFIG.groom.name) + " & " + first(CONFIG.bride.name);
-
-$("events").innerHTML = CONFIG.events.map(e =>
-  '<div class="card event"><p class="eyebrow">'+e.title+'</p>'+
-  '<p class="date">'+e.date+'</p><p>'+e.time+'</p>'+
-  '<h3 style="margin-top:14px">'+e.place+'</h3><p>'+e.address+'</p>'+
-  '<a class="btn" target="_blank" rel="noopener" href="'+e.maps+'">Lihat Lokasi</a></div>'
-).join("");
-
-$("gallery").innerHTML = CONFIG.gallery.map((src,i) =>
-  src ? '<figure><img src="'+src+'" alt="Foto '+(i+1)+'" loading="lazy"></figure>'
-      : '<figure>'+initial(CONFIG.groom.name)+' &amp; '+initial(CONFIG.bride.name)+'</figure>'
-).join("");
-
-$("banks").innerHTML = CONFIG.banks.map(b =>
-  '<div class="card bank"><p class="eyebrow">'+b.bank+'</p>'+
-  '<p class="num">'+b.number+'</p><p style="color:var(--muted)">'+b.holder+'</p>'+
-  '<button class="btn ghost" style="margin-top:14px" data-copy="'+b.number+'">Salin Nomor</button></div>'
-).join("");
-
-function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),2200); }
-document.querySelectorAll("[data-copy]").forEach(btn => btn.addEventListener("click", async () => {
+render();
+document.addEventListener("click", async e => {
+  const btn = e.target.closest("[data-copy]"); if (!btn) return;
   try { await navigator.clipboard.writeText(btn.dataset.copy); toast("Nomor tersalin ✓"); }
-  catch(e){ toast(btn.dataset.copy); }
-}));
+  catch(err){ toast(btn.dataset.copy); }
+});
 
-/* Countdown */
+function mergeData(d){
+  if (!d) return;
+  ["groom","bride"].forEach(k=>{ if(d[k]) for(const f in d[k]) if(d[k][f]) CFG[k][f]=d[k][f]; });
+  ["weddingDateISO","music","whatsapp"].forEach(k=>{ if(d[k]) CFG[k]=d[k]; });
+  if (d.events && d.events.length) CFG.events = d.events;
+  if (d.gallery && d.gallery.length) CFG.gallery = d.gallery;
+  if (d.banks && d.banks.length) CFG.banks = d.banks;
+}
+async function apiPost(action, data){
+  const r = await fetch(API_URL, { method:"POST",
+    headers:{ "Content-Type":"text/plain;charset=utf-8" },
+    body: JSON.stringify({ action, data }) });
+  return r.json();
+}
+fetch(API_URL + "?api=undangan_data").then(r=>r.json()).then(res=>{
+  if (res && res.success && res.configured && res.data){ mergeData(res.data); render(); }
+}).catch(()=>{ /* fallback CONFIG contoh */ });
+
 function tick(){
   let diff = Math.max(0, wd - Date.now());
-  const d = Math.floor(diff/864e5), h = Math.floor(diff/36e5)%24,
-        m = Math.floor(diff/6e4)%60, s = Math.floor(diff/1e3)%60;
-  $("cdD").textContent=d; $("cdH").textContent=h; $("cdM").textContent=m; $("cdS").textContent=s;
+  $("cdD").textContent=Math.floor(diff/864e5);
+  $("cdH").textContent=Math.floor(diff/36e5)%24;
+  $("cdM").textContent=Math.floor(diff/6e4)%60;
+  $("cdS").textContent=Math.floor(diff/1e3)%60;
 }
 tick(); setInterval(tick, 1000);
 
-/* Buka undangan + musik */
 let audio = null;
 $("openBtn").addEventListener("click", () => {
   $("cover").classList.add("open");
   document.body.classList.remove("locked");
-  if (CONFIG.music) {
-    audio = new Audio(CONFIG.music); audio.loop = true;
+  if (CFG.music) {
+    audio = new Audio(CFG.music); audio.loop = true;
     audio.play().catch(()=>{});
     const mb = $("musicBtn"); mb.style.display="block"; mb.classList.add("spin");
-    mb.addEventListener("click", () => {
-      if (audio.paused){ audio.play(); mb.classList.add("spin"); }
-      else { audio.pause(); mb.classList.remove("spin"); }
-    });
+    mb.onclick = () => { if (audio.paused){ audio.play(); mb.classList.add("spin"); }
+      else { audio.pause(); mb.classList.remove("spin"); } };
   }
 });
 
-/* Animasi scroll */
 const io = new IntersectionObserver(es => es.forEach(e => {
   if (e.isIntersecting){ e.target.classList.add("in"); io.unobserve(e.target); }
 }), { threshold: .12 });
 document.querySelectorAll(".reveal").forEach(el => io.observe(el));
 
-/* RSVP via WhatsApp */
-$("rsvpForm").addEventListener("submit", e => {
-  e.preventDefault();
+function rsvpWa(){
   const msg = "Halo, saya *"+$("rsvpName").value+"*.\nKonfirmasi kehadiran undangan "+
-    first(CONFIG.groom.name)+" & "+first(CONFIG.bride.name)+": *"+$("rsvpAttend").value+
+    first(CFG.groom.name)+" & "+first(CFG.bride.name)+": *"+$("rsvpAttend").value+
     "* ("+$("rsvpCount").value+"). Terima kasih.";
-  window.open("https://wa.me/"+CONFIG.whatsapp+"?text="+encodeURIComponent(msg), "_blank");
+  window.open("https://wa.me/"+CFG.whatsapp+"?text="+encodeURIComponent(msg), "_blank");
+}
+$("rsvpWa").addEventListener("click", rsvpWa);
+$("rsvpForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  try {
+    const res = await apiPost("undangan_rsvp_add", {
+      nama: $("rsvpName").value, hadir: $("rsvpAttend").value,
+      jumlah: parseInt($("rsvpCount").value, 10) || 1 });
+    toast(res && res.success ? "RSVP tersimpan, terima kasih ✓"
+      : ((res && res.message) || "RSVP belum tersimpan, coba via WhatsApp."));
+  } catch(err){ toast("RSVP belum tersimpan, coba via WhatsApp."); }
 });
 
-/* Ucapan (tersimpan di perangkat tamu; contoh tampilan) */
-const KEY = "undangan-wishes";
-function renderWishes(){
-  let list = [];
-  try { list = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch(e){}
+/* Ucapan terpusat dari API, fallback contoh lokal bila API kosong/gagal */
+function renderWishes(list){
   $("wishes").innerHTML = list.map(w =>
-    '<div class="wish"><b>'+w.name.replace(/</g,"&lt;")+'</b><p>'+w.text.replace(/</g,"&lt;")+'</p></div>'
-  ).join("");
+    '<div class="wish"><b>'+esc(w.nama)+'</b><p>'+esc(w.pesan)+'</p></div>').join("");
 }
-renderWishes();
-$("wishForm").addEventListener("submit", e => {
+async function loadWishes(){
+  try {
+    const res = await (await fetch(API_URL + "?api=undangan_ucapan_list")).json();
+    if (res && res.success && res.ucapan && res.ucapan.length){ renderWishes(res.ucapan); return; }
+  } catch(e){}
+  renderWishes([{ nama:"Contoh Tamu", pesan:"Barakallah, semoga lancar sampai hari H." }]);
+}
+loadWishes();
+$("wishForm").addEventListener("submit", async e => {
   e.preventDefault();
-  let list = [];
-  try { list = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch(err){}
-  list.unshift({ name: $("wishName").value, text: $("wishText").value });
-  localStorage.setItem(KEY, JSON.stringify(list.slice(0,50)));
-  $("wishText").value = ""; renderWishes(); toast("Ucapan terkirim, terima kasih ✓");
+  try {
+    const res = await apiPost("undangan_ucapan_add",
+      { nama: $("wishName").value, pesan: $("wishText").value });
+    if (res && res.success){ $("wishText").value=""; toast("Ucapan terkirim, terima kasih ✓"); loadWishes(); }
+    else toast((res && res.message) || "Ucapan belum terkirim.");
+  } catch(err){ toast("Ucapan belum terkirim, coba lagi."); }
 });
 </script>
 </body>
